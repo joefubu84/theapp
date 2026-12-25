@@ -152,23 +152,26 @@ export class Dust2Map {
     // axis: 'x' means yStart at minX, yEnd at maxX
     const w = maxX - minX;
     const d = maxZ - minZ;
-    const steps = 10;
+    const steps = 16;
+    const yBase = Math.min(yStart, yEnd) - 0.5;
 
     for (let i = 0; i < steps; i++) {
       const t0 = i / steps;
       const t1 = (i + 1) / steps;
-      const yTop = THREE.MathUtils.lerp(yStart, yEnd, (t0 + t1) / 2);
-      const yBase = Math.min(yStart, yEnd) - 0.5;
+      // Align each visual step top flush with the lower edge of its slice so feet never clip into step noses
+      const yA = THREE.MathUtils.lerp(yStart, yEnd, t0);
+      const yB = THREE.MathUtils.lerp(yStart, yEnd, t1);
+      const yTop = Math.min(yA, yB) + Math.abs(yB - yA) * 0.35;
       const stepH = Math.max(0.15, yTop - yBase);
 
       let sx, sz, cx, cz;
       if (axis === 'z') {
         sx = w;
-        sz = d / steps + 0.04;
+        sz = d / steps + 0.03;
         cx = (minX + maxX) / 2;
         cz = minZ + (t0 + t1) * 0.5 * d;
       } else {
-        sx = w / steps + 0.04;
+        sx = w / steps + 0.03;
         sz = d;
         cx = minX + (t0 + t1) * 0.5 * w;
         cz = (minZ + maxZ) / 2;
@@ -181,7 +184,7 @@ export class Dust2Map {
       this.group.add(stepMesh);
     }
 
-    this.ramps.push({ minX, maxX, minZ, maxZ, yStart, yEnd, axis });
+    this.ramps.push({ minX, maxX, minZ, maxZ, yStart, yEnd, axis, yBase });
   }
 
   /**
@@ -757,23 +760,30 @@ export class Dust2Map {
   }
 
   /**
+   * Exact elevation of a ramp surface at world (x, z)
+   */
+  _sampleRampY(r, x, z) {
+    const t = r.axis === 'z'
+      ? THREE.MathUtils.clamp((z - r.minZ) / (r.maxZ - r.minZ), 0, 1)
+      : THREE.MathUtils.clamp((x - r.minX) / (r.maxX - r.minX), 0, 1);
+    return THREE.MathUtils.lerp(r.yStart, r.yEnd, t);
+  }
+
+  /**
    * Computes ground elevation from ramps and walkable surfaces beneath (x, z)
+   * Uses unified STEP_HEIGHT = 0.68m matching resolveHorizontal so characters
+   * either step cleanly onto a surface or are blocked horizontally (never inside stairs!).
    */
   getGroundHeight(x, z, currentY, radius = 0.42) {
+    const STEP_HEIGHT = 0.68;
     let bestY = 0;
 
-    // 1. Check sloped ramps first
+    // 1. Check sloped ramps / staircases
     for (const r of this.ramps) {
-      if (x >= r.minX - radius * 0.5 && x <= r.maxX + radius * 0.5 &&
-          z >= r.minZ - radius * 0.5 && z <= r.maxZ + radius * 0.5) {
-        let t = 0;
-        if (r.axis === 'z') {
-          t = THREE.MathUtils.clamp((z - r.minZ) / (r.maxZ - r.minZ), 0, 1);
-        } else {
-          t = THREE.MathUtils.clamp((x - r.minX) / (r.maxX - r.minX), 0, 1);
-        }
-        const rampY = THREE.MathUtils.lerp(r.yStart, r.yEnd, t);
-        if (rampY <= currentY + 0.95 && rampY > bestY) {
+      if (x + radius * 0.65 >= r.minX && x - radius * 0.65 <= r.maxX &&
+          z + radius * 0.65 >= r.minZ && z - radius * 0.65 <= r.maxZ) {
+        const rampY = this._sampleRampY(r, x, z);
+        if (rampY <= currentY + STEP_HEIGHT && rampY > bestY) {
           bestY = rampY;
         }
       }
@@ -783,8 +793,7 @@ export class Dust2Map {
     for (const c of this.colliders) {
       if (x + radius > c.minX && x - radius < c.maxX &&
           z + radius > c.minZ && z - radius < c.maxZ) {
-        // Can stand on top if our feet are near or above maxY
-        if (c.maxY <= currentY + 0.55 && c.maxY > bestY) {
+        if (c.maxY <= currentY + STEP_HEIGHT && c.maxY > bestY) {
           bestY = c.maxY;
         }
       }
@@ -794,45 +803,88 @@ export class Dust2Map {
   }
 
   /**
-   * Resolves horizontal cylinder vs AABB collisions with smooth wall sliding
+   * Prevents head clipping or teleporting upward through ceilings/overpasses (e.g. under Catwalk or B Tunnels)
+   */
+  resolveCeiling(pos, prevY, velocity, radius, height) {
+    if (velocity.y <= 0) return;
+    const prevHeadY = prevY + height;
+    const newHeadY = pos.y + height;
+
+    for (const c of this.colliders) {
+      if (pos.x + radius > c.minX && pos.x - radius < c.maxX &&
+          pos.z + radius > c.minZ && pos.z - radius < c.maxZ) {
+        if (prevHeadY <= c.minY + 0.08 && newHeadY > c.minY) {
+          pos.y = c.minY - height;
+          velocity.y = 0;
+          break;
+        }
+      }
+    }
+  }
+
+  /**
+   * Resolves horizontal cylinder vs solid AABBs AND solid staircase/ramp side walls
+   * Guarantees zero walking inside stairs from the side or back!
    */
   resolveHorizontal(pos, radius, height) {
-    const footY = pos.y + 0.42; // generous step-up clearance for smooth ramp transitions
+    const STEP_HEIGHT = 0.68;
+    const footY = pos.y + STEP_HEIGHT;
     const headY = pos.y + height;
 
     // Keep within outer arena safety bounds
     pos.x = THREE.MathUtils.clamp(pos.x, -45.2, 45.2);
     pos.z = THREE.MathUtils.clamp(pos.z, -53.2, 53.2);
 
-    // Iterative push-out (2 passes prevents corner jitter)
-    for (let pass = 0; pass < 2; pass++) {
+    const pushOutBox = (minX, maxX, minZ, maxZ) => {
+      const closestX = THREE.MathUtils.clamp(pos.x, minX, maxX);
+      const closestZ = THREE.MathUtils.clamp(pos.z, minZ, maxZ);
+      const dx = pos.x - closestX;
+      const dz = pos.z - closestZ;
+      const distSq = dx * dx + dz * dz;
+
+      if (distSq < radius * radius) {
+        if (distSq > 1e-6) {
+          const dist = Math.sqrt(distSq);
+          const overlap = radius - dist;
+          pos.x += (dx / dist) * overlap;
+          pos.z += (dz / dist) * overlap;
+        } else {
+          const dLeft = Math.abs(pos.x - minX);
+          const dRight = Math.abs(maxX - pos.x);
+          const dFront = Math.abs(pos.z - minZ);
+          const dBack = Math.abs(maxZ - pos.z);
+          const m = Math.min(dLeft, dRight, dFront, dBack);
+          if (m === dLeft) pos.x = minX - radius;
+          else if (m === dRight) pos.x = maxX + radius;
+          else if (m === dFront) pos.z = minZ - radius;
+          else pos.z = maxZ + radius;
+        }
+      }
+    };
+
+    // Iterative push-out (3 passes eliminates corner jitter and ramp-side penetration)
+    for (let pass = 0; pass < 3; pass++) {
+      // 1. Solid AABB colliders (walls, crates, elevated platforms, cars, doors)
       for (const c of this.colliders) {
         if (headY <= c.minY + 0.05 || footY >= c.maxY) continue;
+        pushOutBox(c.minX, c.maxX, c.minZ, c.maxZ);
+      }
 
-        const closestX = THREE.MathUtils.clamp(pos.x, c.minX, c.maxX);
-        const closestZ = THREE.MathUtils.clamp(pos.z, c.minZ, c.maxZ);
+      // 2. Solid staircase / ramp sides: block entry wherever ramp surface is higher than STEP_HEIGHT!
+      for (const r of this.ramps) {
+        const yBase = r.yBase ?? (Math.min(r.yStart, r.yEnd) - 0.5);
+        if (headY <= yBase + 0.05) continue;
+
+        const closestX = THREE.MathUtils.clamp(pos.x, r.minX, r.maxX);
+        const closestZ = THREE.MathUtils.clamp(pos.z, r.minZ, r.maxZ);
         const dx = pos.x - closestX;
         const dz = pos.z - closestZ;
-        const distSq = dx * dx + dz * dz;
+        if (dx * dx + dz * dz >= radius * radius) continue;
 
-        if (distSq < radius * radius) {
-          if (distSq > 1e-6) {
-            const dist = Math.sqrt(distSq);
-            const overlap = radius - dist;
-            pos.x += (dx / dist) * overlap;
-            pos.z += (dz / dist) * overlap;
-          } else {
-            // Inside box center fallback: push out along shallowest axis
-            const dLeft = Math.abs(pos.x - c.minX);
-            const dRight = Math.abs(c.maxX - pos.x);
-            const dFront = Math.abs(pos.z - c.minZ);
-            const dBack = Math.abs(c.maxZ - pos.z);
-            const m = Math.min(dLeft, dRight, dFront, dBack);
-            if (m === dLeft) pos.x = c.minX - radius;
-            else if (m === dRight) pos.x = c.maxX + radius;
-            else if (m === dFront) pos.z = c.minZ - radius;
-            else pos.z = c.maxZ + radius;
-          }
+        const rampY = this._sampleRampY(r, closestX, closestZ);
+        if (rampY > footY) {
+          // Approaching tall side/back of staircase -> push out solidly!
+          pushOutBox(r.minX, r.maxX, r.minZ, r.maxZ);
         }
       }
     }

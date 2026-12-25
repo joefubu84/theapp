@@ -445,16 +445,18 @@ export class AIBot {
     this.position.z += this.velocity.z * dt;
     this.map.resolveHorizontal(this.position, this.radius, this.height);
 
+    const prevY = this.position.y;
     const prevGrounded = this.grounded;
     this.velocity.y -= 24.0 * dt;
     this.position.y += this.velocity.y * dt;
+    this.map.resolveCeiling(this.position, prevY, this.velocity, this.radius, this.height);
 
-    const groundY = this.map.getGroundHeight(this.position.x, this.position.z, this.position.y, this.radius);
+    const groundY = this.map.getGroundHeight(this.position.x, this.position.z, Math.max(prevY, this.position.y), this.radius);
     if (this.position.y <= groundY) {
       this.position.y = groundY;
       this.velocity.y = 0;
       this.grounded = true;
-    } else if (prevGrounded && this.velocity.y <= 0 && (this.position.y - groundY) < 0.42) {
+    } else if (prevGrounded && this.velocity.y <= 0 && (this.position.y - groundY) < 0.45) {
       this.position.y = groundY;
       this.velocity.y = 0;
       this.grounded = true;

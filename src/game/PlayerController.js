@@ -393,20 +393,22 @@ export class PlayerController {
   }
 
   _integratePhysics(dt) {
-    // Horizontal move & wall slide
+    // Horizontal move & solid wall/stair-side sliding
     this.position.x += this.velocity.x * dt;
     this.position.z += this.velocity.z * dt;
     this.map.resolveHorizontal(this.position, this.radius, this.height);
 
-    // Gravity & ground/ramp elevation
+    // Gravity, ceiling check & floor/ramp elevation
+    const prevY = this.position.y;
     const prevGrounded = this.grounded;
     const prevVy = this.velocity.y;
     this.velocity.y -= 24.0 * dt;
     this.position.y += this.velocity.y * dt;
+    this.map.resolveCeiling(this.position, prevY, this.velocity, this.radius, this.height);
 
-    const groundY = this.map.getGroundHeight(this.position.x, this.position.z, this.position.y, this.radius);
+    const groundY = this.map.getGroundHeight(this.position.x, this.position.z, Math.max(prevY, this.position.y), this.radius);
 
-    // Smooth stair/ramp snapping when walking downhill
+    // Smooth stair/ramp climbing & downhill snapping
     if (this.position.y <= groundY) {
       this.position.y = groundY;
       if (!prevGrounded && prevVy < -4.5) {
@@ -415,7 +417,7 @@ export class PlayerController {
       }
       this.velocity.y = 0;
       this.grounded = true;
-    } else if (prevGrounded && this.velocity.y <= 0 && (this.position.y - groundY) < 0.38) {
+    } else if (prevGrounded && this.velocity.y <= 0 && (this.position.y - groundY) < 0.45) {
       // Stick smoothly to downhill ramps without hopping
       this.position.y = groundY;
       this.velocity.y = 0;
