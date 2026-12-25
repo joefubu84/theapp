@@ -393,6 +393,78 @@ export class CartoonCharacter {
       this.dizzyStars.add(star);
     }
     this.root.add(this.dizzyStars);
+
+    // Glowing Crimson Seeker Halo Ring (visible for Seekers & newly converted Auto-Seekers!)
+    const crownMat = new THREE.MeshBasicMaterial({
+      color: 0xff2a55,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+    });
+    this.seekerCrown = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.032, 8, 22), crownMat);
+    this.seekerCrown.rotation.x = Math.PI / 2;
+    this.seekerCrown.position.set(0, 2.22, 0);
+    this.seekerCrown.visible = this.role === 'seeker';
+    this.root.add(this.seekerCrown);
+
+    this.nameSprite = null;
+  }
+
+  /**
+   * Optional crisp floating name badge (used for Live Online Multiplayer players!)
+   */
+  setNameTag(label, isSeeker = this.role === 'seeker') {
+    if (this.nameSprite) {
+      this.root.remove(this.nameSprite);
+      if (this.nameSprite.material.map) this.nameSprite.material.map.dispose();
+      this.nameSprite.material.dispose();
+      this.nameSprite = null;
+    }
+    if (!label) return;
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 64;
+    const ctx = c.getContext('2d');
+    const text = isSeeker ? `⚡ ${label}` : label;
+
+    ctx.fillStyle = isSeeker ? 'rgba(217, 36, 62, 0.88)' : 'rgba(18, 26, 44, 0.84)';
+    ctx.strokeStyle = isSeeker ? '#ffd23f' : '#00f0ff';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(10, 10, 236, 44, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#fffaf0';
+    ctx.font = 'bold 24px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text.slice(0, 16), 128, 33);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+    const sp = new THREE.Sprite(mat);
+    sp.position.set(0, 2.55, 0);
+    sp.scale.set(1.65, 0.41, 1);
+    this.nameSprite = sp;
+    this.root.add(sp);
+  }
+
+  /**
+   * Auto-Seeker Infection Transformation! Instantly converts a tagged Hider into a Crimson Cyber-Seeker!
+   */
+  convertToSeeker() {
+    this.role = 'seeker';
+    this.setPropDisguise(null);
+    this.shirtMat.color.setHex(0xe02e4c);
+    this.accentMat.color.setHex(0x00f0ff);
+    this.irisMat.color.setHex(0xff2a55);
+    this.auraColor = 0xff2a6d;
+    this.auraMat.color.setHex(0xff2a6d);
+    if (this.seekerCrown) this.seekerCrown.visible = true;
+    if (this.nameSprite) this.setNameTag(this.name, true);
+    this.emoteTimer = 1.05;
   }
 
   setFirstPersonHidden(hidden) {
@@ -408,6 +480,9 @@ export class CartoonCharacter {
     } else {
       this.bodyPivot.visible = !this.isFirstPersonHidden;
       if (this.propMesh) this.propMesh.visible = false;
+    }
+    if (this.seekerCrown) {
+      this.seekerCrown.visible = this.role === 'seeker' && !this.isFirstPersonHidden;
     }
   }
 

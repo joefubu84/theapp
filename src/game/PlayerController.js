@@ -87,6 +87,7 @@ export class PlayerController {
     this.onActionCallback = null;
     this.onSmokeCallback = null;
     this.onMorphCallback = null;
+    this.onVfxCallback = null;
 
     this._bindEvents();
   }
@@ -123,6 +124,7 @@ export class PlayerController {
       this.vfx.spawnJumpShockwave(this.position, this.character.auraColor);
       this.vfx.spawnKiChargeSparks(this.position, this.character.auraColor);
     }
+    if (this.onVfxCallback) this.onVfxCallback('ki', this.position, { color: this.character.auraColor });
     this.addCameraShake(0.24);
   }
 
@@ -275,6 +277,7 @@ export class PlayerController {
       this.grounded = false;
       if (this.audio) this.audio.playJump();
       if (this.vfx) this.vfx.spawnJumpShockwave(this.position, this.character.auraColor);
+      if (this.onVfxCallback) this.onVfxCallback('jump', this.position, { color: this.character.auraColor });
       this.addCameraShake(0.15);
     }
   }
@@ -297,6 +300,7 @@ export class PlayerController {
     this.facingYaw = Math.atan2(this.rollDir.x, this.rollDir.z);
     if (this.audio) this.audio.playRoll();
     if (this.vfx) this.vfx.spawnFlashDashBurst(this.position, this.rollDir, this.character.auraColor, true);
+    if (this.onVfxCallback) this.onVfxCallback('roll', this.position, { dx: this.rollDir.x, dz: this.rollDir.z, color: this.character.auraColor });
     this.addCameraShake(0.22);
   }
 

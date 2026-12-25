@@ -137,6 +137,26 @@
           <div class="menu-eyebrow">SHONEN ANIME HEROES • CYBERPUNK 2099 ARENA</div>
           <h1 class="menu-title">DUSTY SEEKERS</h1>
 
+          <!-- Server Mode Tabs: Solo AI vs Online Live Server -->
+          <div class="server-tabs" role="tablist" aria-label="Pilih Server">
+            <button id="tab-solo" class="server-tab active" data-server="solo" type="button">🤖 Solo AI</button>
+            <button id="tab-live" class="server-tab" data-server="live" type="button">🌐 Live Server (Online)</button>
+          </div>
+
+          <!-- Live Server Room Panel (visible when Live Server is selected) -->
+          <div id="live-server-panel" class="live-panel hidden">
+            <div class="live-inputs">
+              <input id="input-player-name" class="live-input" type="text" maxlength="12" placeholder="Nama Hero" aria-label="Nama Hero" />
+              <input id="input-room-code" class="live-input room-input" type="text" maxlength="12" value="PUBLIC1" placeholder="ROOM" aria-label="Kod Room" />
+              <button id="btn-live-connect" class="live-btn" type="button">JOIN</button>
+              <button id="btn-copy-room" class="live-btn secondary" type="button" title="Salin Link Room">🔗</button>
+            </div>
+            <div class="live-status-row">
+              <span id="live-status-text" class="live-status">⚪ Belum bersambung — tekan JOIN untuk masuk Live Server</span>
+            </div>
+            <div id="live-roster" class="live-roster"></div>
+          </div>
+
           <div class="map-selector" role="radiogroup" aria-label="Pilih peta">
             <button id="select-map-palace" class="map-option active" data-map="palace">
               <span class="map-tag">2 TINGKAT • CYBERPUNK CITY</span>
@@ -154,12 +174,12 @@
             <button id="select-hider" class="role-option active" data-role="hider">
               <span class="role-icon">🥷</span>
               <span class="role-name">Jadi HIDER</span>
-              <span class="role-desc">Ninja Sprint, guna Smoke &amp; elak Seeker</span>
+              <span class="role-desc">Sembunyi — jika tertangkap, auto jadi SEEKER!</span>
             </button>
             <button id="select-seeker" class="role-option" data-role="seeker">
               <span class="role-icon">⚡</span>
               <span class="role-name">Jadi SEEKER</span>
-              <span class="role-desc">Kejar &amp; tangkap semua Anime Hider</span>
+              <span class="role-desc">PC: tekan E • Phone: sentuh Hider jadi Auto-Seeker!</span>
             </button>
           </div>
 

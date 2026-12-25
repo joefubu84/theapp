@@ -45,6 +45,22 @@ export class AIBot {
     this.stuckTimer = 0;
     this.lastCheckPos = new THREE.Vector3();
     this.lungeCooldown = 0;
+    this.convertFreezeTimer = 0;
+  }
+
+  convertToSeeker() {
+    this.role = 'seeker';
+    this.caught = false;
+    this.crouching = false;
+    this.coveringEyes = false;
+    this.alerted = true;
+    this.state = 'PATROL';
+    this.path = [];
+    this.hidingSpot = null;
+    this.targetEntity = null;
+    this.lastKnownTargetPos = null;
+    this.convertFreezeTimer = 1.0;
+    this.character.convertToSeeker();
   }
 
   reset(spawnPos, facingYaw = 0) {
@@ -59,6 +75,7 @@ export class AIBot {
     this.frozen = false;
     this.rolling = false;
     this.vaulting = false;
+    this.convertFreezeTimer = 0;
     this.path = [];
     this.hidingSpot = null;
     this.targetEntity = null;
@@ -255,12 +272,25 @@ export class AIBot {
     });
   }
 
-  _updateHiderBrain(dt, context) {
-    const seeker = context.seeker;
-    const seekerPos = seeker ? seeker.position : null;
-    const distToSeeker = seekerPos ? this.position.distanceTo(seekerPos) : 999;
+  _getNearestSeeker(context) {
+    const list = context.seekers && context.seekers.length > 0
+      ? context.seekers
+      : (context.seeker ? [context.seeker] : []);
+    let best = null;
+    let bestD = Infinity;
+    for (const s of list) {
+      if (!s || s === this) continue;
+      const d = this.position.distanceTo(s.position);
+      if (d < bestD) { bestD = d; best = s; }
+    }
+    return { seeker: best, dist: bestD };
+  }
 
-    // Check if Seeker is dangerously close with line of sight during Seeking Phase!
+  _updateHiderBrain(dt, context) {
+    const { seeker, dist: distToSeeker } = this._getNearestSeeker(context);
+    const seekerPos = seeker ? seeker.position : null;
+
+    // Check if any Seeker is dangerously close with line of sight during Seeking Phase!
     if (context.phase === 'SEEKING_PHASE' && seekerPos && distToSeeker < 16) {
       const eyeFrom = this.position.clone().add(new THREE.Vector3(0, 1.35, 0));
       const eyeTo = seekerPos.clone().add(new THREE.Vector3(0, 1.45, 0));
@@ -275,7 +305,7 @@ export class AIBot {
             this.character.setPropDisguise(null);
             if (context.vfx) context.vfx.spawnMorphPoof(this.position);
           }
-          // Pick a distant hiding spot far away from the Seeker!
+          // Pick a distant hiding spot far away from the nearest Seeker!
           const farSpots = [...this.map.hidingSpots].sort(
             (a, b) => b.pos.distanceTo(seekerPos) - a.pos.distanceTo(seekerPos)
           );
@@ -339,17 +369,21 @@ export class AIBot {
       this.alerted = false;
       return { vx: 0, vz: 0, speed: 0 };
     }
+    if (this.convertFreezeTimer > 0) {
+      this.convertFreezeTimer = Math.max(0, this.convertFreezeTimer - dt);
+      return { vx: 0, vz: 0, speed: 0 };
+    }
     this.coveringEyes = false;
     this.crouching = false;
 
-    // 1. Scan all uncaught Hiders with real Line-of-Sight, Smoke Vision Blocking & Prop Hunt stealth!
+    // 1. Scan all active Hiders with real Line-of-Sight, Smoke Vision Blocking & Prop Hunt stealth!
     let spotted = null;
     let closestDist = Infinity;
     const eyeFrom = this.position.clone().add(new THREE.Vector3(0, 1.55, 0));
     const forward = new THREE.Vector3(Math.sin(this.facingYaw), 0, Math.cos(this.facingYaw));
 
     for (const h of context.hiders) {
-      if (h.caught) continue;
+      if (h === this || h.caught || h.role === 'seeker' || (h.character && h.character.role === 'seeker')) continue;
       const d = this.position.distanceTo(h.position);
       const isStillProp = h.character.propDisguise && Math.hypot(h.velocity.x, h.velocity.z) < 0.4;
       // Still disguised props are super stealthy unless Seeker gets right up close (< 7m)!
@@ -378,7 +412,7 @@ export class AIBot {
       this.stateTimer = 4.0;
 
       // Close enough to TAG!
-      if (closestDist < 2.25 && this.lungeCooldown <= 0) {
+      if (closestDist < 2.15 && this.lungeCooldown <= 0) {
         this.character.triggerLunge();
         this.lungeCooldown = 0.7;
         if (context.onTagHider) context.onTagHider(spotted, this);
@@ -414,10 +448,10 @@ export class AIBot {
       return steer;
     }
 
-    // PATROL Dust II landmarks & actively hunt across the map!
+    // PATROL landmarks & actively hunt across the map!
     this.alerted = false;
     if (this.path.length === 0) {
-      const aliveHiders = context.hiders.filter((h) => !h.caught);
+      const aliveHiders = context.hiders.filter((h) => !h.caught && h.role !== 'seeker' && (!h.character || h.character.role !== 'seeker'));
       const roll = Math.random();
       if (aliveHiders.length > 0 && roll < 0.45) {
         // Smart hunter hunch: patrol the general Dust II landmark nearest an uncaught hider!

@@ -29,7 +29,7 @@ export class Minimap {
     return [mx, my];
   }
 
-  render(dt, { player, playerRole, bots, seeker }) {
+  render(dt, { player, playerRole, bots, remotePlayers = [] }) {
     const ctx = this.ctx;
     const w = this.canvas.width;
     const h = this.canvas.height;
@@ -101,13 +101,15 @@ export class Minimap {
       ctx.globalAlpha = 1;
     }
 
-    // Draw Bots based on Player's role
-    for (const bot of bots) {
-      const [bx, by] = this._worldToMap(bot.position.x, bot.position.z, w);
-      if (bot.role === 'seeker') {
-        const dist = player.position.distanceTo(bot.position);
+    // Draw all AI Bots & Online Live Players (including newly converted Auto-Seekers!)
+    const allOthers = [...bots, ...remotePlayers];
+    for (const ent of allOthers) {
+      if (!ent || !ent.position) continue;
+      const [bx, by] = this._worldToMap(ent.position.x, ent.position.z, w);
+      const isSeeker = ent.role === 'seeker' || (ent.character && ent.character.role === 'seeker');
+      if (isSeeker) {
+        const dist = player ? player.position.distanceTo(ent.position) : 99;
         const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.008);
-        // Always show pulsing red Seeker blip on radar so Hiders can track & dodge strategically!
         ctx.strokeStyle = 'rgba(255, 68, 56, 0.75)';
         ctx.lineWidth = 1.6;
         ctx.beginPath();
@@ -122,11 +124,11 @@ export class Minimap {
         ctx.fill();
         ctx.stroke();
       } else {
-        // Fellow Hiders are visible if player is Hider, OR if the bot is already caught
-        if (playerRole === 'hider' || bot.caught) {
-          ctx.fillStyle = bot.caught ? '#7f8a96' : '#4cc3f7';
+        // Fellow Hiders are visible if local player is Hider
+        if (playerRole === 'hider') {
+          ctx.fillStyle = ent.isRemote ? '#00f0ff' : '#4cc3f7';
           ctx.beginPath();
-          ctx.arc(bx, by, 3.6, 0, Math.PI * 2);
+          ctx.arc(bx, by, 3.8, 0, Math.PI * 2);
           ctx.fill();
         }
       }
