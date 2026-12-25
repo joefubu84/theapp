@@ -1,0 +1,191 @@
+/**
+ * Procedural Cartoon Web Audio Synthesizer
+ * Zero external audio assets needed — crisp footsteps, jump, roll, vault,
+ * countdown ticks, heartbeat proximity pulse, whistle taunt, and catch chimes.
+ */
+export class AudioManager {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+  }
+
+  unlock() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) this.ctx = new AudioCtx();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+  }
+
+  toggleMute() {
+    this.muted = !this.muted;
+    return this.muted;
+  }
+
+  _ready() {
+    if (this.muted) return false;
+    if (!this.ctx) this.unlock();
+    return this.ctx && this.ctx.state === 'running';
+  }
+
+  playFootstep(volume = 0.22) {
+    if (!this._ready()) return;
+    const now = this.ctx.currentTime;
+    // Soft sandy crunch noise burst + low thump
+    const bufferSize = this.ctx.sampleRate * 0.06;
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+    }
+
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buffer;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 650 + Math.random() * 250;
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(volume * 0.55, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+
+    noise.connect(filter).connect(gain).connect(this.ctx.destination);
+    noise.start(now);
+  }
+
+  playJump() {
+    if (!this._ready()) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(210, now);
+    osc.frequency.exponentialRampToValueAtTime(480, now + 0.14);
+    gain.gain.setValueAtTime(0.18, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.17);
+  }
+
+  playRoll() {
+    if (!this._ready()) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(320, now);
+    osc.frequency.exponentialRampToValueAtTime(110, now + 0.22);
+    gain.gain.setValueAtTime(0.22, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.25);
+  }
+
+  playVault() {
+    if (!this._ready()) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(160, now);
+    osc.frequency.exponentialRampToValueAtTime(360, now + 0.12);
+    gain.gain.setValueAtTime(0.2, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.16);
+  }
+
+  playWhistle() {
+    if (!this._ready()) return;
+    const now = this.ctx.currentTime;
+    // Playful cartoon two-tone "wooo-ooo!" whistle taunt
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(920, now);
+    osc.frequency.exponentialRampToValueAtTime(1380, now + 0.14);
+    osc.frequency.setValueAtTime(1120, now + 0.18);
+    osc.frequency.exponentialRampToValueAtTime(1580, now + 0.36);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.2, now + 0.03);
+    gain.gain.setValueAtTime(0.18, now + 0.3);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.44);
+  }
+
+  playCatch() {
+    if (!this._ready()) return;
+    const now = this.ctx.currentTime;
+    const notes = [523.25, 659.25, 783.99];
+    notes.forEach((freq, idx) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      const t = now + idx * 0.06;
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.22, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      osc.connect(gain).connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.19);
+    });
+  }
+
+  playCountdownTick(final = false) {
+    if (!this._ready()) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = final ? 'sawtooth' : 'sine';
+    osc.frequency.setValueAtTime(final ? 880 : 520, now);
+    gain.gain.setValueAtTime(final ? 0.2 : 0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + (final ? 0.35 : 0.1));
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + (final ? 0.36 : 0.12));
+  }
+
+  playHeartbeat(intensity = 0.5) {
+    if (!this._ready()) return;
+    const now = this.ctx.currentTime;
+    const beat = (delay, vol) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(72, now + delay);
+      osc.frequency.exponentialRampToValueAtTime(38, now + delay + 0.12);
+      gain.gain.setValueAtTime(vol * intensity, now + delay);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.14);
+      osc.connect(gain).connect(this.ctx.destination);
+      osc.start(now + delay);
+      osc.stop(now + delay + 0.15);
+    };
+    beat(0, 0.28);
+    beat(0.16, 0.18);
+  }
+
+  playVictory(won = true) {
+    if (!this._ready()) return;
+    const now = this.ctx.currentTime;
+    const notes = won ? [523.25, 659.25, 783.99, 1046.5] : [392, 349.23, 311.13, 261.63];
+    notes.forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      const t = now + i * 0.11;
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.22, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+      osc.connect(gain).connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.34);
+    });
+  }
+}

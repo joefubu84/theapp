@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ms">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Dusty Seekers — 3D Animated Cartoon Hide & Seek on a classic CS:GO Dust II inspired arena with flexible human movement, parkour vaulting, dive rolls, and AI bots." />
+    <title>Dusty Seekers — 3D Cartoon Hide & Seek (Dust II)</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23d95d39' stroke='%23241b15' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='32' font-family='sans-serif' font-weight='bold' fill='%23fffaf0'%3ED%3C/text%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas" aria-label="3D Hide and Seek Arena"></canvas>
+
+      <!-- Danger Heartbeat Vignette (when Seeker is close) -->
+      <div id="danger-vignette" aria-hidden="true"></div>
+
+      <!-- Blindfold Overlay when Player is Seeker during Hiding Phase -->
+      <div id="blindfold-overlay" class="hidden" aria-live="polite">
+        <div class="blindfold-card">
+          <span class="blindfold-tag">SEEKER COUNTDOWN</span>
+          <div id="blindfold-timer" class="blindfold-count">15</div>
+          <p class="blindfold-msg">Tutup mata dulu bro! Hiders tengah lari sembunyi di Dust II...</p>
+        </div>
+      </div>
+
+      <!-- IN-GAME TACTICAL CARTOON HUD -->
+      <header id="hud" class="hidden">
+        <!-- Top-Left: Dust II Radar + Callout -->
+        <div class="hud-radar-wrap">
+          <canvas id="minimap-canvas" width="168" height="168"></canvas>
+          <div id="zone-callout" class="zone-pill">MID DOORS</div>
+        </div>
+
+        <!-- Top-Center: Match Phase, Timer & Hiders Remaining -->
+        <div class="hud-center-bar">
+          <div id="phase-badge" class="phase-badge">HIDING PHASE</div>
+          <div id="match-timer" class="match-timer">00:15</div>
+          <div class="hiders-counter">
+            <span class="counter-label">HIDERS</span>
+            <span id="hiders-alive" class="counter-value">5 / 5</span>
+          </div>
+        </div>
+
+        <!-- Top-Right: Role & Quick Actions -->
+        <div class="hud-top-right">
+          <div id="role-chip" class="role-chip">HIDER</div>
+          <div id="score-chip" class="score-chip">0 PTS</div>
+          <button id="btn-mute" class="icon-btn" title="Mute / Unmute Audio">🔊</button>
+          <button id="btn-menu" class="icon-btn" title="Menu Utama">☰</button>
+        </div>
+
+        <!-- Center Crosshair & Contextual Action Prompt -->
+        <div id="crosshair" aria-hidden="true">
+          <span class="ch-dot"></span>
+        </div>
+        <div id="action-prompt" class="action-prompt hidden">Tekan E / Klik untuk TAG!</div>
+
+        <!-- Event Toast Feed -->
+        <div id="toast-feed" class="toast-feed" aria-live="polite"></div>
+
+        <!-- Bottom-Left: Stamina, Stance & Camera View -->
+        <div class="hud-bottom-left">
+          <div class="stance-row">
+            <span id="stance-badge" class="stance-badge">STANDING</span>
+            <span id="camera-badge" class="camera-badge">3RD PERSON (V)</span>
+          </div>
+          <div class="stamina-track">
+            <div id="stamina-fill" class="stamina-fill"></div>
+          </div>
+          <div class="stamina-meta">
+            <span>STAMINA</span>
+            <span id="action-hint">E: WHISTLE TAUNT (+50)</span>
+          </div>
+        </div>
+
+        <!-- Bottom-Right: Compact Controls Guide -->
+        <div id="controls-bar" class="controls-bar">
+          <span><kbd>WASD</kbd> Gerak</span>
+          <span><kbd>SHIFT</kbd> Lari</span>
+          <span><kbd>C</kbd> Crouch</span>
+          <span><kbd>SPACE</kbd> Lompat / Vault</span>
+          <span><kbd>Q</kbd> Dive Roll</span>
+          <span><kbd>Z</kbd><kbd>X</kbd> Peek</span>
+          <span><kbd>V</kbd> Cam</span>
+          <span><kbd>F</kbd> Emote</span>
+        </div>
+
+        <!-- Pointer Lock Hint Banner -->
+        <div id="lock-hint" class="lock-hint">Klik skrin untuk kawal kamera dengan tetikus (ESC untuk lepas)</div>
+      </header>
+
+      <!-- MAIN MENU OVERLAY (Floating cleanly over live animated 3D Dust II scene) -->
+      <main id="menu-overlay" class="overlay-panel">
+        <div class="menu-card">
+          <div class="menu-eyebrow">CS:GO DUST II INSPIRED • 3D CARTOON ARENA</div>
+          <h1 class="menu-title">DUSTY SEEKERS</h1>
+          <p class="menu-subtitle">
+            Main sorok-sorok 3D dengan karakter kartun fleksibel — lari, crouch belakang crate, parkour vault, dive roll & peek di map klasik Dust II!
+          </p>
+
+          <div class="role-selector" role="radiogroup" aria-label="Pilih peranan">
+            <button id="select-hider" class="role-option active" data-role="hider">
+              <span class="role-icon">🥷</span>
+              <span class="role-name">Jadi HIDER</span>
+              <span class="role-desc">Sembunyi & elak Seeker selama 2 minit</span>
+            </button>
+            <button id="select-seeker" class="role-option" data-role="seeker">
+              <span class="role-icon">🔎</span>
+              <span class="role-name">Jadi SEEKER</span>
+              <span class="role-desc">Cari & tangkap semua Hider di Dust II</span>
+            </button>
+          </div>
+
+          <div class="settings-row">
+            <label for="bot-count">Bilangan AI Bots:</label>
+            <div class="seg-group" id="bot-count">
+              <button class="seg-btn" data-bots="3">3</button>
+              <button class="seg-btn active" data-bots="5">5</button>
+              <button class="seg-btn" data-bots="7">7</button>
+            </div>
+          </div>
+
+          <button id="btn-play" class="btn-primary">MULA MAIN SEKARANG</button>
+
+          <div class="menu-controls-preview">
+            <span><strong>Space</strong> Lompat / Vault Crate</span>
+            <span><strong>Q</strong> Somersault Roll</span>
+            <span><strong>C</strong> Stealth Crouch</span>
+            <span><strong>Z / X</strong> Peek Corner</span>
+            <span><strong>V</strong> 3rd / 1st Person</span>
+          </div>
+        </div>
+      </main>
+
+      <!-- ROUND OVER MODAL -->
+      <section id="gameover-overlay" class="overlay-panel hidden" aria-modal="true">
+        <div class="menu-card result-card">
+          <div id="result-eyebrow" class="menu-eyebrow">TAMAT PUSINGAN</div>
+          <h2 id="result-title" class="menu-title">HIDERS MENANG!</h2>
+          <p id="result-desc" class="menu-subtitle">Mantap bro! Awak berjaya sorok sampai habis masa.</p>
+
+          <div class="stats-strip">
+            <div class="stat-item">
+              <span class="stat-label">MASA</span>
+              <span id="stat-time" class="stat-val">01:45</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">DITANGKAP</span>
+              <span id="stat-caught" class="stat-val">2 / 5</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">SKOR</span>
+              <span id="stat-score" class="stat-val">350</span>
+            </div>
+          </div>
+
+          <div class="result-actions">
+            <button id="btn-replay" class="btn-primary">MAIN LAGI</button>
+            <button id="btn-swap-role" class="btn-secondary">TUKAR ROLE</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

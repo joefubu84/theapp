@@ -1,0 +1,484 @@
+import * as THREE from 'three';
+
+/**
+ * Flexible Human Movement Controller & Dual Camera (3rd-Person Spring Arm + 1st-Person)
+ * Controls:
+ *  WASD           : Move
+ *  Mouse / Arrows : Look around
+ *  Shift          : Sprint (uses Stamina)
+ *  C / Ctrl       : Crouch / Stealth Sneak (toggle or hold Ctrl)
+ *  Space          : Jump & Auto-Vault / Mantle over Dust II crates!
+ *  Q              : Tactical Parkour Dive Roll (speed burst + 360° somersault)
+ *  Z / X          : Lean / Peek Left & Right around corners
+ *  V              : Toggle 3rd-Person / 1st-Person Camera
+ *  F              : Cartoon Wave / Dance Emote
+ *  E / Click      : Seeker Tag Lunge OR Hider Whistle Taunt
+ */
+export class PlayerController {
+  constructor(character, map, camera, audio) {
+    this.character = character;
+    this.map = map;
+    this.camera = camera;
+    this.audio = audio;
+
+    this.position = new THREE.Vector3(0, 2.0, 46);
+    this.velocity = new THREE.Vector3();
+    this.yaw = Math.PI;     // camera look yaw (0 = +Z, PI = -Z North)
+    this.pitch = -0.18;     // camera look pitch
+    this.facingYaw = Math.PI; // character visual facing yaw (smoothly turns toward movement)
+
+    // Physical dimensions
+    this.radius = 0.42;
+    this.standHeight = 1.75;
+    this.crouchHeight = 1.12;
+    this.height = this.standHeight;
+
+    // Movement state
+    this.grounded = true;
+    this.crouching = false;
+    this.crouchToggled = false;
+    this.sprinting = false;
+    this.stamina = 100;
+    this.maxStamina = 100;
+    this.peeking = 0;
+
+    // Parkour Dive Roll state
+    this.rolling = false;
+    this.rollTimer = 0;
+    this.rollDuration = 0.56;
+    this.rollCooldown = 0;
+    this.rollDir = new THREE.Vector3();
+
+    // Crate Vault / Mantle state
+    this.vaulting = false;
+    this.vaultTimer = 0;
+    this.vaultDuration = 0.36;
+    this.vaultStart = new THREE.Vector3();
+    this.vaultEnd = new THREE.Vector3();
+
+    // Camera mode: 'third' | 'first'
+    this.cameraMode = 'third';
+    this.currentCamPos = new THREE.Vector3();
+    this.camInitialized = false;
+
+    // Game-level locks (e.g., Seeker blind/frozen during Hiding Phase, or Player caught)
+    this.frozen = false;
+    this.coveringEyes = false;
+    this.caught = false;
+
+    // Input state
+    this.keys = {};
+    this.pointerLocked = false;
+    this.isMouseDragging = false;
+    this.onActionCallback = null;
+
+    this._bindEvents();
+  }
+
+  toggleCamera() {
+    this.cameraMode = this.cameraMode === 'third' ? 'first' : 'third';
+    this.character.setFirstPersonHidden(this.cameraMode === 'first');
+  }
+
+  toggleCrouch() {
+    this.crouchToggled = !this.crouchToggled;
+  }
+
+  _bindEvents() {
+    this._onKeyDown = (e) => {
+      const code = e.code || '';
+      const key = (e.key || '').toLowerCase();
+      const isActionKey =
+        ['Space', 'KeyQ', 'KeyV', 'KeyC', 'KeyE', 'KeyF'].includes(code) ||
+        [' ', 'q', 'v', 'c', 'e', 'f'].includes(key);
+      if (e.repeat && isActionKey) return;
+
+      if (code) this.keys[code] = true;
+      if (key) this.keys[`key:${key}`] = true;
+
+      if (code === 'KeyV' || key === 'v') {
+        this.toggleCamera();
+      }
+      if (code === 'KeyC' || key === 'c') {
+        this.toggleCrouch();
+      }
+      if ((code === 'KeyF' || key === 'f') && !this.frozen && !this.caught) {
+        this.character.triggerEmote();
+      }
+      if ((code === 'Space' || key === ' ') && !this.frozen && !this.caught) {
+        this._tryJumpOrVault();
+      }
+      if ((code === 'KeyQ' || key === 'q') && !this.frozen && !this.caught) {
+        this._tryDiveRoll();
+      }
+      if ((code === 'KeyE' || key === 'e') && !this.frozen && !this.caught) {
+        if (this.onActionCallback) this.onActionCallback();
+      }
+    };
+
+    this._onKeyUp = (e) => {
+      if (e.code) this.keys[e.code] = false;
+      if (e.key) this.keys[`key:${e.key.toLowerCase()}`] = false;
+    };
+
+    this._onMouseMove = (e) => {
+      if (!this.pointerLocked && !this.isMouseDragging) return;
+      // Ignore synthetic Chromium pointer-lock jump spikes
+      if (Math.abs(e.movementX) > 180 || Math.abs(e.movementY) > 180) return;
+      const sens = 0.0024;
+      this.yaw -= e.movementX * sens;
+      this.pitch = THREE.MathUtils.clamp(this.pitch - e.movementY * sens, -1.15, 0.95);
+    };
+
+    this._onMouseDown = (e) => {
+      if (e.target.closest('button') || e.target.closest('.overlay-panel')) return;
+      if (e.button === 0) {
+        if (this.pointerLocked && !this.frozen && !this.caught) {
+          if (this.onActionCallback) this.onActionCallback();
+        } else {
+          this.isMouseDragging = true;
+        }
+      }
+    };
+
+    this._onMouseUp = () => {
+      this.isMouseDragging = false;
+    };
+
+    this._onPointerLockChange = () => {
+      this.pointerLocked = !!document.pointerLockElement;
+    };
+
+    window.addEventListener('keydown', this._onKeyDown);
+    window.addEventListener('keyup', this._onKeyUp);
+    window.addEventListener('mousemove', this._onMouseMove);
+    window.addEventListener('mousedown', this._onMouseDown);
+    window.addEventListener('mouseup', this._onMouseUp);
+    document.addEventListener('pointerlockchange', this._onPointerLockChange);
+  }
+
+  dispose() {
+    window.removeEventListener('keydown', this._onKeyDown);
+    window.removeEventListener('keyup', this._onKeyUp);
+    window.removeEventListener('mousemove', this._onMouseMove);
+    window.removeEventListener('mousedown', this._onMouseDown);
+    window.removeEventListener('mouseup', this._onMouseUp);
+    document.removeEventListener('pointerlockchange', this._onPointerLockChange);
+  }
+
+  reset(spawnPos, facingYaw = Math.PI) {
+    this.position.copy(spawnPos);
+    this.velocity.set(0, 0, 0);
+    this.yaw = facingYaw;
+    this.facingYaw = facingYaw;
+    this.pitch = -0.15;
+    this.grounded = true;
+    this.crouching = false;
+    this.crouchToggled = false;
+    this.rolling = false;
+    this.vaulting = false;
+    this.stamina = this.maxStamina;
+    this.caught = false;
+    this.frozen = false;
+    this.coveringEyes = false;
+    this.camInitialized = false;
+    this.character.root.position.copy(this.position);
+    this.character.root.rotation.y = this.facingYaw;
+  }
+
+  getForwardVector(out = new THREE.Vector3()) {
+    return out.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)).normalize();
+  }
+
+  _tryJumpOrVault() {
+    if (this.rolling || this.vaulting) return;
+
+    // 1. Check if there's a Dust II crate or ledge right ahead to smoothly vault/mantle!
+    const fwd = new THREE.Vector3(Math.sin(this.facingYaw), 0, Math.cos(this.facingYaw));
+    const vault = this.map.findVaultTarget(this.position, fwd);
+    if (vault) {
+      this.vaulting = true;
+      this.vaultTimer = 0;
+      this.vaultStart.copy(this.position);
+      this.vaultEnd.copy(vault.targetPos);
+      this.velocity.y = 0;
+      this.crouchToggled = false;
+      if (this.audio) this.audio.playVault();
+      return;
+    }
+
+    // 2. Otherwise normal agile cartoon jump!
+    if (this.grounded) {
+      this.velocity.y = 9.4;
+      this.grounded = false;
+      if (this.audio) this.audio.playJump();
+    }
+  }
+
+  _tryDiveRoll() {
+    if (this.rolling || this.vaulting || this.rollCooldown > 0 || !this.grounded || this.stamina < 22) return;
+    this.rolling = true;
+    this.rollTimer = 0;
+    this.rollCooldown = 1.05;
+    this.stamina = Math.max(0, this.stamina - 22);
+    this.crouchToggled = false;
+
+    // Roll in current input direction, or forward if standing still
+    const input = this._getMoveInputVector();
+    if (input.lengthSq() > 0.01) {
+      this.rollDir.copy(input).normalize();
+    } else {
+      this.rollDir.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+    }
+    this.facingYaw = Math.atan2(this.rollDir.x, this.rollDir.z);
+    if (this.audio) this.audio.playRoll();
+  }
+
+  _getMoveInputVector() {
+    let f = 0;
+    let r = 0;
+    if (this.keys['KeyW']) f += 1;
+    if (this.keys['KeyS']) f -= 1;
+    if (this.keys['KeyD']) r += 1;
+    if (this.keys['KeyA']) r -= 1;
+
+    // Camera-relative horizontal basis (note: forward is (sin(yaw), 0, cos(yaw)))
+    const sinY = Math.sin(this.yaw);
+    const cosY = Math.cos(this.yaw);
+    const fwdX = sinY;
+    const fwdZ = cosY;
+    const rightX = -cosY;
+    const rightZ = sinY;
+
+    const dir = new THREE.Vector3(fwdX * f + rightX * r, 0, fwdZ * f + rightZ * r);
+    if (dir.lengthSq() > 1e-4) dir.normalize();
+    return dir;
+  }
+
+  /**
+   * Returns current human-readable stance label for HUD
+   */
+  getStanceLabel() {
+    if (this.caught) return 'TERTANGKAP!';
+    if (this.coveringEyes) return 'MENGIRA...';
+    if (this.vaulting) return 'VAULTING';
+    if (this.rolling) return 'DIVE ROLL';
+    if (!this.grounded) return 'AIRBORNE';
+    if (this.crouching) return 'CROUCH / SNEAK';
+    if (this.sprinting) return 'SPRINTING';
+    if (this.peeking !== 0) return this.peeking < 0 ? 'PEEK LEFT' : 'PEEK RIGHT';
+    return 'STANDING';
+  }
+
+  /**
+   * Returns noise radius generated by player right now (for AI Seeker hearing!)
+   */
+  getNoiseLevel() {
+    const horizSpeed = Math.hypot(this.velocity.x, this.velocity.z);
+    if (this.crouching || horizSpeed < 0.8) return 0;
+    if (this.sprinting || this.rolling) return 15.0;
+    return 6.5;
+  }
+
+  update(dt) {
+    if (this.rollCooldown > 0) this.rollCooldown = Math.max(0, this.rollCooldown - dt);
+
+    // Arrow key camera fallback for non-mouse play
+    if (this.keys['ArrowLeft']) this.yaw += 2.3 * dt;
+    if (this.keys['ArrowRight']) this.yaw -= 2.3 * dt;
+    if (this.keys['ArrowUp']) this.pitch = THREE.MathUtils.clamp(this.pitch + 1.5 * dt, -1.15, 0.95);
+    if (this.keys['ArrowDown']) this.pitch = THREE.MathUtils.clamp(this.pitch - 1.5 * dt, -1.15, 0.95);
+
+    // Peek lean (Z = left, X = right)
+    this.peeking = 0;
+    if (!this.rolling && !this.vaulting && !this.frozen && !this.caught) {
+      if (this.keys['KeyZ']) this.peeking = -1;
+      else if (this.keys['KeyX']) this.peeking = 1;
+    }
+
+    const roleSpeedBonus = this.character.role === 'seeker' ? 1.07 : 1.0;
+
+    if (this.frozen || this.caught) {
+      this.velocity.x = 0;
+      this.velocity.z = 0;
+      this.sprinting = false;
+    } else if (this.vaulting) {
+      // Smooth arc interpolation over crate/ledge!
+      this.vaultTimer += dt;
+      const t = Math.min(1, this.vaultTimer / this.vaultDuration);
+      const ease = t * (2 - t);
+      this.position.lerpVectors(this.vaultStart, this.vaultEnd, ease);
+      this.position.y += Math.sin(t * Math.PI) * 0.55;
+      this.grounded = false;
+      if (t >= 1) {
+        this.vaulting = false;
+        this.grounded = true;
+        this.position.copy(this.vaultEnd);
+        this.character.triggerLanding(4.5);
+      }
+    } else if (this.rolling) {
+      // High-momentum parkour dive roll!
+      this.rollTimer += dt;
+      const t = Math.min(1, this.rollTimer / this.rollDuration);
+      const rollSpeed = (11.2 * (1 - t * 0.38)) * roleSpeedBonus;
+      this.velocity.x = this.rollDir.x * rollSpeed;
+      this.velocity.z = this.rollDir.z * rollSpeed;
+      this._integratePhysics(dt);
+      if (t >= 1) {
+        this.rolling = false;
+      }
+    } else {
+      // Standard flexible human locomotion
+      const moveDir = this._getMoveInputVector();
+      const moving = moveDir.lengthSq() > 0.01;
+
+      const wantCrouch = this.crouchToggled || this.keys['ControlLeft'] || this.keys['ControlRight'];
+      this.crouching = wantCrouch;
+      this.height = this.crouching ? this.crouchHeight : this.standHeight;
+
+      const wantSprint = (this.keys['ShiftLeft'] || this.keys['ShiftRight']) && moving && !this.crouching && this.stamina > 2;
+      this.sprinting = wantSprint;
+
+      if (this.sprinting) {
+        this.stamina = Math.max(0, this.stamina - 24 * dt);
+      } else {
+        this.stamina = Math.min(this.maxStamina, this.stamina + (moving ? 14 : 24) * dt);
+      }
+
+      const targetSpeed = (this.crouching ? 3.5 : (this.sprinting ? 9.8 : 6.4)) * roleSpeedBonus;
+      const accel = this.grounded ? 18 : 6;
+      const lerpF = 1 - Math.exp(-accel * dt);
+
+      this.velocity.x = THREE.MathUtils.lerp(this.velocity.x, moveDir.x * targetSpeed, lerpF);
+      this.velocity.z = THREE.MathUtils.lerp(this.velocity.z, moveDir.z * targetSpeed, lerpF);
+
+      // Smooth human body turn toward movement direction (or camera direction in 1st person / peeking)
+      if (this.cameraMode === 'first' || this.peeking !== 0) {
+        this.facingYaw = this._lerpAngle(this.facingYaw, this.yaw, 1 - Math.exp(-18 * dt));
+      } else if (moving) {
+        const moveYaw = Math.atan2(moveDir.x, moveDir.z);
+        this.facingYaw = this._lerpAngle(this.facingYaw, moveYaw, 1 - Math.exp(-13 * dt));
+      }
+
+      this._integratePhysics(dt);
+    }
+
+    // Sync character mesh & drive procedural human animation!
+    this.character.root.position.copy(this.position);
+    this.character.root.rotation.y = this.facingYaw;
+
+    const horizSpeed = Math.hypot(this.velocity.x, this.velocity.z);
+    this.character.updateAnimation(dt, {
+      speed: this.vaulting ? 6 : horizSpeed,
+      maxSpeed: 9.5,
+      grounded: this.grounded,
+      vy: this.velocity.y,
+      crouching: this.crouching,
+      rolling: this.rolling,
+      rollProgress: this.rolling ? this.rollTimer / this.rollDuration : 0,
+      vaulting: this.vaulting,
+      vaultProgress: this.vaulting ? this.vaultTimer / this.vaultDuration : 0,
+      peeking: this.peeking,
+      coveringEyes: this.coveringEyes,
+      caught: this.caught,
+      alerted: false,
+      onFootstep: () => {
+        if (this.audio && this.grounded && !this.crouching) {
+          this.audio.playFootstep(this.sprinting ? 0.34 : 0.22);
+        }
+      },
+    });
+
+    this._updateCamera(dt);
+  }
+
+  _integratePhysics(dt) {
+    // Horizontal move & wall slide
+    this.position.x += this.velocity.x * dt;
+    this.position.z += this.velocity.z * dt;
+    this.map.resolveHorizontal(this.position, this.radius, this.height);
+
+    // Gravity & ground/ramp elevation
+    const prevGrounded = this.grounded;
+    const prevVy = this.velocity.y;
+    this.velocity.y -= 24.0 * dt;
+    this.position.y += this.velocity.y * dt;
+
+    const groundY = this.map.getGroundHeight(this.position.x, this.position.z, this.position.y, this.radius);
+
+    // Smooth stair/ramp snapping when walking downhill
+    if (this.position.y <= groundY) {
+      this.position.y = groundY;
+      if (!prevGrounded && prevVy < -4.5) {
+        this.character.triggerLanding(Math.abs(prevVy));
+        if (this.audio) this.audio.playFootstep(0.42);
+      }
+      this.velocity.y = 0;
+      this.grounded = true;
+    } else if (prevGrounded && this.velocity.y <= 0 && (this.position.y - groundY) < 0.38) {
+      // Stick smoothly to downhill ramps without hopping
+      this.position.y = groundY;
+      this.velocity.y = 0;
+      this.grounded = true;
+    } else {
+      this.grounded = false;
+    }
+  }
+
+  _updateCamera(dt) {
+    const eyeHeight = this.crouching ? 1.08 : 1.56;
+    const peekSideX = -Math.cos(this.yaw) * this.peeking * 0.55;
+    const peekSideZ = Math.sin(this.yaw) * this.peeking * 0.55;
+
+    const lookOrigin = new THREE.Vector3(
+      this.position.x + peekSideX,
+      this.position.y + eyeHeight,
+      this.position.z + peekSideZ
+    );
+
+    const lookDir = new THREE.Vector3(
+      Math.sin(this.yaw) * Math.cos(this.pitch),
+      Math.sin(this.pitch),
+      Math.cos(this.yaw) * Math.cos(this.pitch)
+    ).normalize();
+
+    if (this.cameraMode === 'first') {
+      this.camera.position.copy(lookOrigin);
+      this.camera.lookAt(lookOrigin.clone().add(lookDir));
+      this.camInitialized = false;
+      return;
+    }
+
+    // Third-person over-the-shoulder cartoon camera with collision spring arm!
+    const armDist = 4.55;
+    const shoulderOffset = 0.42;
+    const rightVec = new THREE.Vector3(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
+
+    const desiredPos = lookOrigin.clone()
+      .addScaledVector(lookDir, -armDist)
+      .addScaledVector(rightVec, shoulderOffset);
+    desiredPos.y = Math.max(this.position.y + 0.45, desiredPos.y + 0.35);
+
+    // Raycast from character head to desired camera position so camera never clips inside Dust II walls!
+    const frac = this.map.raycastFraction(lookOrigin, desiredPos);
+    const safeFrac = Math.max(0.18, frac - 0.08);
+    const finalCamPos = lookOrigin.clone().lerp(desiredPos, safeFrac);
+
+    if (!this.camInitialized) {
+      this.currentCamPos.copy(finalCamPos);
+      this.camInitialized = true;
+    } else {
+      this.currentCamPos.lerp(finalCamPos, 1 - Math.exp(-18 * dt));
+    }
+
+    this.camera.position.copy(this.currentCamPos);
+    const lookTarget = lookOrigin.clone().addScaledVector(lookDir, 12);
+    this.camera.lookAt(lookTarget);
+  }
+
+  _lerpAngle(a, b, t) {
+    let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+    if (diff < -Math.PI) diff += Math.PI * 2;
+    return a + diff * t;
+  }
+}
