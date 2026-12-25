@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { VFXManager } from './VFXManager.js';
 
 /**
  * Stylized Animated-Cartoon CS:GO Dust II Inspired Arena
@@ -21,6 +22,8 @@ export class Dust2Map {
     this.hidingSpots = [];
     this.waypoints = [];
     this.lights = [];
+    this.swayPalms = [];
+    this.animTime = 0;
 
     this.spawnConfig = {
       seekerPos: new THREE.Vector3(1, 0, -40),
@@ -684,6 +687,14 @@ export class Dust2Map {
     for (const [px, py, pz] of palms) {
       this._addPalmTree(px, py, pz);
     }
+
+    // Volumetric desert sunbeams streaming through B Tunnels & Long Doors skylights!
+    [[-30, 3.0, -1], [-30, 3.0, 12.5], [30.5, 3.1, 20]].forEach(([bx, by, bz]) => {
+      const beam = VFXManager.createSunbeam(2.3, 6.2, 0xffe8b5, 0.12);
+      beam.position.set(bx, by, bz);
+      beam.rotation.z = 0.24;
+      this.group.add(beam);
+    });
   }
 
   _addPalmTree(x, y, z) {
@@ -720,6 +731,7 @@ export class Dust2Map {
       crown.add(frond);
     }
     palm.add(crown);
+    this.swayPalms.push({ mesh: crown, phase: Math.random() * 6.28 });
     this.group.add(palm);
   }
 
@@ -1032,10 +1044,15 @@ export class Dust2Map {
   }
 
   update(dt) {
+    this.animTime += dt;
     // Gently drift cartoon desert clouds across the sky
     for (const c of this.clouds) {
       c.mesh.position.x += c.speed * dt;
       if (c.mesh.position.x > 110) c.mesh.position.x = -110;
+    }
+    for (const p of this.swayPalms) {
+      p.mesh.rotation.z = Math.sin(this.animTime * 1.6 + p.phase) * 0.06;
+      p.mesh.rotation.x = Math.cos(this.animTime * 1.2 + p.phase) * 0.04;
     }
   }
 }

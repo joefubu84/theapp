@@ -15,11 +15,12 @@ import * as THREE from 'three';
  *  E / Click      : Seeker Tag Lunge OR Hider Whistle Taunt
  */
 export class PlayerController {
-  constructor(character, map, camera, audio) {
+  constructor(character, map, camera, audio, vfx = null) {
     this.character = character;
     this.map = map;
     this.camera = camera;
     this.audio = audio;
+    this.vfx = vfx;
 
     this.position = new THREE.Vector3(0, 2.0, 46);
     this.velocity = new THREE.Vector3();
@@ -41,6 +42,7 @@ export class PlayerController {
     this.stamina = 100;
     this.maxStamina = 100;
     this.peeking = 0;
+    this.scared = false;
 
     // Parkour Dive Roll state
     this.rolling = false;
@@ -56,10 +58,11 @@ export class PlayerController {
     this.vaultStart = new THREE.Vector3();
     this.vaultEnd = new THREE.Vector3();
 
-    // Camera mode: 'third' | 'first'
+    // Camera mode: 'third' | 'first' + Dynamic FOV & Trauma Shake
     this.cameraMode = 'third';
     this.currentCamPos = new THREE.Vector3();
     this.camInitialized = false;
+    this.shakeTrauma = 0;
 
     // Game-level locks (e.g., Seeker blind/frozen during Hiding Phase, or Player caught)
     this.frozen = false;
@@ -71,8 +74,14 @@ export class PlayerController {
     this.pointerLocked = false;
     this.isMouseDragging = false;
     this.onActionCallback = null;
+    this.onSmokeCallback = null;
+    this.onMorphCallback = null;
 
     this._bindEvents();
+  }
+
+  addCameraShake(amount) {
+    this.shakeTrauma = Math.min(1.0, this.shakeTrauma + amount);
   }
 
   toggleCamera() {
@@ -89,8 +98,8 @@ export class PlayerController {
       const code = e.code || '';
       const key = (e.key || '').toLowerCase();
       const isActionKey =
-        ['Space', 'KeyQ', 'KeyV', 'KeyC', 'KeyE', 'KeyF'].includes(code) ||
-        [' ', 'q', 'v', 'c', 'e', 'f'].includes(key);
+        ['Space', 'KeyQ', 'KeyV', 'KeyC', 'KeyE', 'KeyF', 'KeyR', 'KeyG'].includes(code) ||
+        [' ', 'q', 'v', 'c', 'e', 'f', 'r', 'g'].includes(key);
       if (e.repeat && isActionKey) return;
 
       if (code) this.keys[code] = true;
@@ -113,6 +122,12 @@ export class PlayerController {
       }
       if ((code === 'KeyE' || key === 'e') && !this.frozen && !this.caught) {
         if (this.onActionCallback) this.onActionCallback();
+      }
+      if ((code === 'KeyR' || key === 'r') && !this.frozen && !this.caught) {
+        if (this.onSmokeCallback) this.onSmokeCallback();
+      }
+      if ((code === 'KeyG' || key === 'g') && !this.frozen && !this.caught) {
+        if (this.onMorphCallback) this.onMorphCallback();
       }
     };
 
@@ -368,6 +383,10 @@ export class PlayerController {
     this.character.root.rotation.y = this.facingYaw;
 
     const horizSpeed = Math.hypot(this.velocity.x, this.velocity.z);
+    if (this.rolling && this.vfx && Math.random() < 0.45) {
+      this.vfx.spawnFootstepDust(this.position, 1);
+    }
+
     this.character.updateAnimation(dt, {
       speed: this.vaulting ? 6 : horizSpeed,
       maxSpeed: 9.5,
@@ -382,9 +401,13 @@ export class PlayerController {
       coveringEyes: this.coveringEyes,
       caught: this.caught,
       alerted: false,
+      scared: this.scared,
       onFootstep: () => {
         if (this.audio && this.grounded && !this.crouching) {
           this.audio.playFootstep(this.sprinting ? 0.34 : 0.22);
+        }
+        if (this.vfx && this.grounded && this.sprinting) {
+          this.vfx.spawnFootstepDust(this.position, 2);
         }
       },
     });
@@ -414,6 +437,8 @@ export class PlayerController {
       if (!prevGrounded && prevVy < -4.5) {
         this.character.triggerLanding(Math.abs(prevVy));
         if (this.audio) this.audio.playFootstep(0.42);
+        if (this.vfx) this.vfx.spawnLandingBurst(this.position);
+        if (prevVy < -9.5) this.addCameraShake(0.28);
       }
       this.velocity.y = 0;
       this.grounded = true;
@@ -428,6 +453,19 @@ export class PlayerController {
   }
 
   _updateCamera(dt) {
+    // Dynamic FOV boost when sprinting or dive rolling for exhilarating speed feel!
+    const targetFov = this.rolling ? 78 : (this.sprinting ? 75 : 68);
+    if (Math.abs(this.camera.fov - targetFov) > 0.05) {
+      this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, targetFov, 1 - Math.exp(-9 * dt));
+      this.camera.updateProjectionMatrix();
+    }
+
+    // Decay trauma camera shake smoothly
+    this.shakeTrauma = Math.max(0, this.shakeTrauma - dt * 2.2);
+    const shakeMag = this.shakeTrauma * this.shakeTrauma * 0.24;
+    const shakeX = (Math.random() * 2 - 1) * shakeMag;
+    const shakeY = (Math.random() * 2 - 1) * shakeMag;
+
     const eyeHeight = this.crouching ? 1.08 : 1.56;
     const peekSideX = -Math.cos(this.yaw) * this.peeking * 0.55;
     const peekSideZ = Math.sin(this.yaw) * this.peeking * 0.55;
@@ -446,6 +484,8 @@ export class PlayerController {
 
     if (this.cameraMode === 'first') {
       this.camera.position.copy(lookOrigin);
+      this.camera.position.x += shakeX;
+      this.camera.position.y += shakeY;
       this.camera.lookAt(lookOrigin.clone().add(lookDir));
       this.camInitialized = false;
       return;
@@ -461,7 +501,6 @@ export class PlayerController {
       .addScaledVector(rightVec, shoulderOffset);
     desiredPos.y = Math.max(this.position.y + 0.45, desiredPos.y + 0.35);
 
-    // Raycast from character head to desired camera position so camera never clips inside Dust II walls!
     const frac = this.map.raycastFraction(lookOrigin, desiredPos);
     const safeFrac = Math.max(0.18, frac - 0.08);
     const finalCamPos = lookOrigin.clone().lerp(desiredPos, safeFrac);
@@ -474,6 +513,8 @@ export class PlayerController {
     }
 
     this.camera.position.copy(this.currentCamPos);
+    this.camera.position.x += shakeX;
+    this.camera.position.y += shakeY;
     const lookTarget = lookOrigin.clone().addScaledVector(lookDir, 12);
     this.camera.lookAt(lookTarget);
   }

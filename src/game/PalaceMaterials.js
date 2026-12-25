@@ -192,12 +192,54 @@ export class PalaceMaterials {
       ctx.strokeRect(0, 128, 128, 128);
     }, 6, 6);
 
-    // Semi-realistic PBR MeshStandardMaterials
-    this.stucco = new THREE.MeshStandardMaterial({ map: stuccoTex, roughness: 0.86, metalness: 0.04 });
-    this.stuccoTrim = new THREE.MeshStandardMaterial({ color: 0xb79668, roughness: 0.82, metalness: 0.05 });
-    this.brick = new THREE.MeshStandardMaterial({ map: brickTex, roughness: 0.88, metalness: 0.04 });
-    this.cobble = new THREE.MeshStandardMaterial({ map: cobbleTex, roughness: 0.84, metalness: 0.06 });
-    this.parquet = new THREE.MeshStandardMaterial({ map: parquetTex, roughness: 0.42, metalness: 0.08 });
+    // Procedural bump maps for crisp golden-hour lighting relief!
+    const brickBump = this._makeTex(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#222222';
+      ctx.fillRect(0, 0, w, h);
+      const bh = 16, bw = 42;
+      ctx.fillStyle = '#dcdcdc';
+      for (let row = 0; row < h / bh; row++) {
+        const off = (row % 2) * (bw / 2);
+        for (let col = -1; col < w / bw + 1; col++) {
+          ctx.fillRect(col * bw + off + 2, row * bh + 2, bw - 3, bh - 3);
+        }
+      }
+    }, 3, 2, false);
+
+    const cobbleBump = this._makeTex(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#181818';
+      ctx.fillRect(0, 0, w, h);
+      const step = 32;
+      ctx.fillStyle = '#e2e2e2';
+      for (let y = 0; y < h; y += step) {
+        const off = ((y / step) % 2) * 14;
+        for (let x = -step; x < w + step; x += step) {
+          ctx.beginPath();
+          ctx.roundRect(x + off + 3, y + 3, step - 6, step - 6, 7);
+          ctx.fill();
+        }
+      }
+    }, 16, 16, false);
+
+    const parquetBump = this._makeTex(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#404040';
+      ctx.fillRect(0, 0, w, h);
+      const pw = 64, ph = 16;
+      ctx.fillStyle = '#d4d4d4';
+      for (let y = 0; y < h; y += ph) {
+        const off = ((y / ph) % 2) * 32;
+        for (let x = -pw; x < w + pw; x += pw) {
+          ctx.fillRect(x + off + 1, y + 1, pw - 2, ph - 2);
+        }
+      }
+    }, 8, 8, false);
+
+    // Semi-realistic PBR MeshStandardMaterials with real bump/roughness depth
+    this.stucco = new THREE.MeshStandardMaterial({ map: stuccoTex, bumpMap: stuccoTex, bumpScale: 0.04, roughness: 0.84, metalness: 0.04 });
+    this.stuccoTrim = new THREE.MeshStandardMaterial({ color: 0xb79668, roughness: 0.78, metalness: 0.06 });
+    this.brick = new THREE.MeshStandardMaterial({ map: brickTex, bumpMap: brickBump, bumpScale: 0.14, roughness: 0.86, metalness: 0.04 });
+    this.cobble = new THREE.MeshStandardMaterial({ map: cobbleTex, bumpMap: cobbleBump, bumpScale: 0.12, roughness: 0.78, metalness: 0.08 });
+    this.parquet = new THREE.MeshStandardMaterial({ map: parquetTex, bumpMap: parquetBump, bumpScale: 0.045, roughness: 0.34, metalness: 0.12 });
     this.plaster = new THREE.MeshStandardMaterial({ map: plasterTex, roughness: 0.82, metalness: 0.02 });
     this.concrete = new THREE.MeshStandardMaterial({ map: concreteTex, roughness: 0.9, metalness: 0.04 });
     this.charcoalMetal = new THREE.MeshStandardMaterial({ color: 0x2d3238, roughness: 0.48, metalness: 0.55 });

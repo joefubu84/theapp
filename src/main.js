@@ -8,9 +8,11 @@ import { PlayerController } from './game/PlayerController.js';
 import { AIBot } from './game/AIController.js';
 import { AudioManager } from './game/AudioManager.js';
 import { Minimap } from './game/Minimap.js';
+import { VFXManager } from './game/VFXManager.js';
 
 const HIDE_DURATION = 15;
 const SEEK_DURATION = 120;
+const PROP_TYPES = ['crate', 'barrel', 'beanbag', 'box', null];
 
 const CARTOON_HIDER_PALETTES = [
   { name: 'Riko',  shirtColor: 0x2f94d4, accentColor: 0xffc23c, pantsColor: 0x34465a, skinColor: 0xffcfa3, hairColor: 0x3b261c, headwear: 'beanie' },
@@ -39,14 +41,18 @@ class DustySeekersGame {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.15, 320);
 
-    // Character cartoon materials + Active 3D Map (default to new Krakow Palace Office!)
+    // Character cartoon materials, VFX engine & Active 3D Map
     this.materials = new ToonMaterials();
+    this.vfx = new VFXManager(this.scene);
     this.selectedMap = 'palace'; // 'palace' | 'dust2'
+    this.selectedMode = 'classic'; // 'classic' | 'prophunt'
+    this.playerSkinColor = 0x2f94d4;
+    this.playerHeadwear = 'beanie';
     this.map = null;
     this.minimap = null;
 
     // Match state
-    this.state = 'MENU'; // MENU | HIDING_PHASE | SEEKING_PHASE | ROUND_OVER
+    this.state = 'MENU'; // MENU | HIDING_PHASE | SEEKING_PHASE | SLOWMO_FINISH | ROUND_OVER
     this.selectedRole = 'hider';
     this.botCount = 5;
     this.phaseTimer = HIDE_DURATION;
@@ -54,7 +60,11 @@ class DustySeekersGame {
     this.lastSecondInt = -1;
     this.score = 0;
     this.whistleCooldown = 0;
+    this.smokeCooldown = 0;
+    this.propCycleIdx = 0;
     this.heartbeatTimer = 0;
+    this.slowMoTimer = 0;
+    this.pendingFinish = null;
 
     // Entities
     this.entityGroup = new THREE.Group();
@@ -78,6 +88,7 @@ class DustySeekersGame {
 
   _loadMap(mapId) {
     if (this.map && this.map.dispose) this.map.dispose();
+    this.vfx.clear();
     this.selectedMap = mapId;
     this.map = mapId === 'palace'
       ? new PalaceMap(this.scene)
@@ -112,6 +123,8 @@ class DustySeekersGame {
       cameraBadge: document.getElementById('camera-badge'),
       staminaFill: document.getElementById('stamina-fill'),
       actionHint: document.getElementById('action-hint'),
+      smokeBadge: document.getElementById('smoke-badge'),
+      morphBadge: document.getElementById('morph-badge'),
       actionPrompt: document.getElementById('action-prompt'),
       toastFeed: document.getElementById('toast-feed'),
       lockHint: document.getElementById('lock-hint'),
@@ -144,12 +157,41 @@ class DustySeekersGame {
       });
     });
 
-    // Bot count segmented buttons
-    document.querySelectorAll('.seg-btn').forEach((btn) => {
+    // Mode buttons (Classic / Prop Hunt)
+    document.querySelectorAll('#mode-select .seg-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('.seg-btn').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('#mode-select .seg-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        this.selectedMode = btn.dataset.mode;
+      });
+    });
+
+    // Bot count segmented buttons
+    document.querySelectorAll('#bot-count .seg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#bot-count .seg-btn').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         this.botCount = parseInt(btn.dataset.bots, 10);
+      });
+    });
+
+    // Character Skin Color Swatches (live updates showcase character!)
+    document.querySelectorAll('.swatch').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.swatch').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        this.playerSkinColor = parseInt(btn.dataset.color, 16);
+        if (this.state === 'MENU') this._spawnMenuShowcase();
+      });
+    });
+
+    // Character Headwear Customizer (live updates showcase character!)
+    document.querySelectorAll('.hat-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.hat-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        this.playerHeadwear = btn.dataset.hat;
+        if (this.state === 'MENU') this._spawnMenuShowcase();
       });
     });
 
@@ -187,6 +229,15 @@ class DustySeekersGame {
       if (this.player) this.player.toggleCamera();
     });
 
+    this.ui.smokeBadge.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this._handleSmokeBomb();
+    });
+    this.ui.morphBadge.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this._handlePropMorph();
+    });
+
     // Click canvas during match to engage Pointer Lock smoothly
     this.canvas.addEventListener('click', () => {
       if (this.state === 'HIDING_PHASE' || this.state === 'SEEKING_PHASE') {
@@ -205,6 +256,7 @@ class DustySeekersGame {
     while (this.entityGroup.children.length > 0) {
       this.entityGroup.remove(this.entityGroup.children[0]);
     }
+    this.vfx.clear();
     this.bots = [];
     this.hiderEntities = [];
     this.seekerEntity = null;
@@ -218,9 +270,11 @@ class DustySeekersGame {
     this._clearEntities();
     const spots = this.map.spawnConfig.showcaseSpots;
     spots.forEach((s, idx) => {
-      const palette = s.role === 'seeker'
-        ? { shirtColor: 0xd93d32, accentColor: 0xffb830, headwear: 'tactical_cap' }
-        : CARTOON_HIDER_PALETTES[idx % CARTOON_HIDER_PALETTES.length];
+      const palette = idx === 1
+        ? { ...CARTOON_HIDER_PALETTES[0], shirtColor: this.playerSkinColor, headwear: this.playerHeadwear }
+        : (s.role === 'seeker'
+          ? { shirtColor: 0xd93d32, accentColor: 0xffb830, headwear: 'tactical_cap' }
+          : CARTOON_HIDER_PALETTES[idx % CARTOON_HIDER_PALETTES.length]);
       const ch = new CartoonCharacter(this.materials, { role: s.role, ...palette });
       ch.root.position.set(s.pos[0], s.pos[1], s.pos[2]);
       ch.root.rotation.y = s.rot;
@@ -249,6 +303,10 @@ class DustySeekersGame {
     this.lastSecondInt = HIDE_DURATION;
     this.score = 0;
     this.whistleCooldown = 0;
+    this.smokeCooldown = 0;
+    this.propCycleIdx = 0;
+    this.slowMoTimer = 0;
+    this.pendingFinish = null;
     this.ui.toastFeed.innerHTML = '';
 
     // Hide overlays, show HUD
@@ -265,14 +323,14 @@ class DustySeekersGame {
     const availableSpots = [...this.map.hidingSpots].sort(() => Math.random() - 0.5);
     let spotIdx = 0;
 
-    // 1. Spawn Player Character
+    // 1. Spawn Player Character with custom outfit color & headwear!
     const playerPalette = this.selectedRole === 'seeker'
-      ? { name: 'Bro (Seeker)', role: 'seeker', shirtColor: 0xd93d32, accentColor: 0xffb830, pantsColor: 0x25303d, headwear: 'tactical_cap' }
-      : { name: 'Bro (Hider)', role: 'hider', ...CARTOON_HIDER_PALETTES[0] };
+      ? { name: 'Bro (Seeker)', role: 'seeker', shirtColor: this.playerSkinColor, accentColor: 0xffb830, pantsColor: 0x25303d, headwear: this.playerHeadwear }
+      : { name: 'Bro (Hider)', role: 'hider', ...CARTOON_HIDER_PALETTES[0], shirtColor: this.playerSkinColor, headwear: this.playerHeadwear };
 
     const playerChar = new CartoonCharacter(this.materials, playerPalette);
     this.entityGroup.add(playerChar.root);
-    this.player = new PlayerController(playerChar, this.map, this.camera, this.audio);
+    this.player = new PlayerController(playerChar, this.map, this.camera, this.audio, this.vfx);
 
     if (this.selectedRole === 'seeker') {
       this.player.reset(seekerPos, cfg.seekerYaw);
@@ -285,6 +343,8 @@ class DustySeekersGame {
     }
 
     this.player.onActionCallback = () => this._handlePlayerAction();
+    this.player.onSmokeCallback = () => this._handleSmokeBomb();
+    this.player.onMorphCallback = () => this._handlePropMorph();
 
     // 2. Spawn AI Seeker (if Player is Hider)
     if (this.selectedRole === 'hider') {
@@ -319,20 +379,50 @@ class DustySeekersGame {
       this.hiderEntities.push(bot);
     }
 
-    // Update HUD badges for role
-    this.ui.roleChip.textContent = this.selectedRole === 'seeker' ? 'SEEKER' : 'HIDER';
+    // Update HUD badges for role & mode
+    this.ui.roleChip.textContent = this.selectedRole === 'seeker'
+      ? 'SEEKER'
+      : (this.selectedMode === 'prophunt' ? 'PROP HIDER' : 'HIDER');
     this.ui.roleChip.className = `role-chip ${this.selectedRole}`;
     this.ui.actionHint.textContent = this.selectedRole === 'seeker'
       ? 'E / KLIK: TAG HIDER'
       : 'E: WHISTLE TAUNT (+50)';
+    this.ui.smokeBadge.classList.toggle('hidden', this.selectedRole !== 'hider');
+    this.ui.morphBadge.classList.toggle('hidden', !(this.selectedRole === 'hider' && this.selectedMode === 'prophunt'));
 
     const mapTitle = this.selectedMap === 'palace' ? 'Krakow Palace Office' : 'Dust II';
+    const modeNote = this.selectedMode === 'prophunt' ? ' [PROP HUNT: Tekan G untuk menyamar!]' : '';
     this.ui.blindfoldOverlay.classList.toggle('hidden', this.selectedRole !== 'seeker');
     this._addToast(
       this.selectedRole === 'hider'
-        ? `Lari cari tempat sembunyi di ${mapTitle}! (15s)`
+        ? `Lari sembunyi di ${mapTitle}! (15s)${modeNote}`
         : 'Tunggu 15 saat... Hiders sedang bersembunyi!'
     );
+  }
+
+  _handleSmokeBomb() {
+    if ((this.state !== 'HIDING_PHASE' && this.state !== 'SEEKING_PHASE') || this.selectedRole !== 'hider') return;
+    if (this.smokeCooldown > 0 || !this.player || this.player.caught) return;
+    this.smokeCooldown = 14.0;
+    const dropPos = this.player.position.clone().addScaledVector(this.player.getForwardVector(), 1.2);
+    this.vfx.spawnSmokeBomb(dropPos, 7.5);
+    this.audio.playSmokePop();
+    this.player.addCameraShake(0.35);
+    this.minimap.addPing(dropPos.x, dropPos.z, '#d8eef2', 5.0);
+    this._addToast('💨 SMOKE BOMB! Pandangan Seeker dihalang selama 7.5s!');
+  }
+
+  _handlePropMorph() {
+    if ((this.state !== 'HIDING_PHASE' && this.state !== 'SEEKING_PHASE') || this.selectedRole !== 'hider') return;
+    if (this.selectedMode !== 'prophunt' || !this.player || this.player.caught) return;
+    const nextProp = PROP_TYPES[this.propCycleIdx % PROP_TYPES.length];
+    this.propCycleIdx++;
+    this.player.character.setPropDisguise(nextProp);
+    this.vfx.spawnMorphPoof(this.player.position);
+    this.audio.playMorph();
+    this.player.addCameraShake(0.18);
+    const names = { crate: 'CRATE KAYU', barrel: 'TONG MERAH', beanbag: 'BEANBAG CYAN', box: 'KOTAK PEJABAT' };
+    this._addToast(nextProp ? `📦 Menyamar jadi ${names[nextProp]}!` : '🥷 Kembali ke bentuk manusia!');
   }
 
   _handlePlayerAction() {
@@ -367,7 +457,7 @@ class DustySeekersGame {
     if (!this.player || this.selectedRole !== 'seeker') return null;
     const fwd = this.player.getForwardVector();
     let best = null;
-    let bestD = 3.15; // generous satisfying cartoon tag reach
+    let bestD = 3.15;
 
     for (const h of this.hiderEntities) {
       if (h === this.player || h.caught) continue;
@@ -386,7 +476,10 @@ class DustySeekersGame {
   _tagHider(hider, seeker) {
     if (hider.caught) return;
     hider.caught = true;
+    if (hider.character.propDisguise) hider.character.setPropDisguise(null);
     this.audio.playCatch();
+    this.vfx.spawnCatchBurst(hider.position);
+    if (this.player) this.player.addCameraShake(0.55);
     this.minimap.addPing(hider.position.x, hider.position.z, '#ff4438', 4.0);
 
     const hiderName = hider.character.name;
@@ -396,13 +489,20 @@ class DustySeekersGame {
       this.score += 150;
     }
 
-    // Check if ALL hiders are caught OR if Player (as Hider) got caught!
+    // Trigger dramatic 0.28x slow-motion finale on the decisive match-ending catch!
     const remaining = this.hiderEntities.filter((h) => !h.caught).length;
     if (remaining === 0) {
-      this._finishRound('seeker');
+      this._triggerSlowMoFinish('seeker', null);
     } else if (hider === this.player) {
-      this._finishRound('seeker', 'Alamak bro, awak kantoi kena tangkap dengan Seeker!');
+      this._triggerSlowMoFinish('seeker', 'Alamak bro, awak kantoi kena tangkap dengan Seeker!');
     }
+  }
+
+  _triggerSlowMoFinish(winner, customMsg) {
+    this.state = 'SLOWMO_FINISH';
+    this.slowMoTimer = 1.15;
+    this.pendingFinish = { winner, customMsg };
+    if (this.player) this.player.addCameraShake(0.65);
   }
 
   _finishRound(winner, customMsg = null) {
@@ -516,6 +616,8 @@ class DustySeekersGame {
       }
     }
 
+    if (this.smokeCooldown > 0) this.smokeCooldown = Math.max(0, this.smokeCooldown - dt);
+
     // Update Player
     this.player.update(dt);
 
@@ -527,20 +629,23 @@ class DustySeekersGame {
       }
     }
 
-    // Update all AI Bots
+    // Update all AI Bots (passing VFX smoke blocking & Prop Hunt mode!)
     const aiContext = {
       phase: this.state,
       seeker: this.seekerEntity,
       hiders: this.hiderEntities,
+      vfx: this.vfx,
+      propHuntMode: this.selectedMode === 'prophunt',
       onTagHider: (hider, seeker) => this._tagHider(hider, seeker),
     };
     for (const bot of this.bots) {
       bot.update(dt, aiContext);
     }
 
-    // Heartbeat proximity tension when Player is Hider & Seeker is getting close!
+    // Heartbeat proximity tension + scared cartoon expression when Seeker closes in!
     if (this.state === 'SEEKING_PHASE' && this.selectedRole === 'hider' && this.seekerEntity) {
       const dist = this.player.position.distanceTo(this.seekerEntity.position);
+      this.player.scared = dist < 14;
       if (dist < 18) {
         const danger = THREE.MathUtils.clamp(1 - (dist - 3) / 15, 0, 1);
         this.ui.dangerVignette.style.opacity = (danger * 0.85).toFixed(2);
@@ -553,6 +658,8 @@ class DustySeekersGame {
       } else {
         this.ui.dangerVignette.style.opacity = '0';
       }
+    } else if (this.player) {
+      this.player.scared = false;
     }
 
     // Update HUD readouts
@@ -567,6 +674,22 @@ class DustySeekersGame {
     this.ui.cameraBadge.textContent = this.player.cameraMode === 'third' ? '3RD PERSON (V)' : '1ST PERSON (V)';
     this.ui.staminaFill.style.width = `${Math.round(this.player.stamina)}%`;
     this.ui.lockHint.classList.toggle('locked', this.player.pointerLocked);
+
+    // Update Smoke Bomb & Prop Morph HUD chips
+    if (this.selectedRole === 'hider') {
+      if (this.smokeCooldown <= 0) {
+        this.ui.smokeBadge.textContent = '💨 R: SMOKE READY';
+        this.ui.smokeBadge.classList.add('ready');
+      } else {
+        this.ui.smokeBadge.textContent = `💨 SMOKE (${Math.ceil(this.smokeCooldown)}s)`;
+        this.ui.smokeBadge.classList.remove('ready');
+      }
+      if (this.selectedMode === 'prophunt') {
+        const curProp = this.player.character.propDisguise;
+        this.ui.morphBadge.textContent = curProp ? `📦 G: ${curProp.toUpperCase()}` : '📦 G: PROP MORPH';
+        this.ui.morphBadge.classList.toggle('active-prop', !!curProp);
+      }
+    }
 
     // Contextual Seeker TAG prompt when right next to a Hider!
     if (this.state === 'SEEKING_PHASE' && this.selectedRole === 'seeker') {
@@ -590,7 +713,6 @@ class DustySeekersGame {
     const cfg = this.map.spawnConfig;
     const c = cfg.menuOrbitCenter;
     const r = cfg.menuOrbitRadius;
-    // For Krakow Palace, sweep gracefully across the iconic sunlit front courtyard facade!
     const angle = this.selectedMap === 'palace'
       ? Math.sin(this.menuOrbitAngle * 1.1) * 0.65
       : this.menuOrbitAngle;
@@ -615,20 +737,34 @@ class DustySeekersGame {
         coveringEyes: false,
         caught: false,
         alerted: false,
+        scared: false,
       });
     }
   }
 
   _loop() {
     requestAnimationFrame(() => this._loop());
-    const dt = Math.min(0.05, this.clock.getDelta());
+    const rawDt = Math.min(0.05, this.clock.getDelta());
 
-    this.map.update(dt);
+    // Dramatic 0.28x slow-motion finale on decisive catch!
+    let simDt = rawDt;
+    if (this.state === 'SLOWMO_FINISH') {
+      simDt = rawDt * 0.28;
+      this.slowMoTimer -= rawDt;
+      if (this.slowMoTimer <= 0 && this.pendingFinish) {
+        const fin = this.pendingFinish;
+        this.pendingFinish = null;
+        this._finishRound(fin.winner, fin.customMsg);
+      }
+    }
+
+    this.map.update(simDt);
+    this.vfx.update(simDt);
 
     if (this.state === 'MENU' || this.state === 'ROUND_OVER') {
-      this._updateMenuShowcase(dt);
+      this._updateMenuShowcase(rawDt);
     } else {
-      this._updateMatch(dt);
+      this._updateMatch(simDt);
     }
 
     this.renderer.render(this.scene, this.camera);

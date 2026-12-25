@@ -171,6 +171,50 @@ export class AudioManager {
     beat(0.16, 0.18);
   }
 
+  playSmokePop() {
+    if (!this._ready()) return;
+    const now = this.ctx.currentTime;
+    // Soft hollow pop + billowing filtered noise hiss
+    const osc = this.ctx.createOscillator();
+    const g1 = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(190, now);
+    osc.frequency.exponentialRampToValueAtTime(55, now + 0.16);
+    g1.gain.setValueAtTime(0.24, now);
+    g1.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    osc.connect(g1).connect(this.ctx.destination);
+    osc.start(now); osc.stop(now + 0.19);
+
+    const len = Math.floor(this.ctx.sampleRate * 0.55);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.45));
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const filt = this.ctx.createBiquadFilter();
+    filt.type = 'bandpass'; filt.frequency.value = 1100;
+    const g2 = this.ctx.createGain();
+    g2.gain.setValueAtTime(0.22, now);
+    g2.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+    src.connect(filt).connect(g2).connect(this.ctx.destination);
+    src.start(now);
+  }
+
+  playMorph() {
+    if (!this._ready()) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(340, now);
+    osc.frequency.exponentialRampToValueAtTime(860, now + 0.12);
+    osc.frequency.exponentialRampToValueAtTime(580, now + 0.22);
+    gain.gain.setValueAtTime(0.22, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(now); osc.stop(now + 0.25);
+  }
+
   playVictory(won = true) {
     if (!this._ready()) return;
     const now = this.ctx.currentTime;

@@ -116,6 +116,7 @@ export class CartoonCharacter {
       [0, 0.26, -0.21],
       1.08
     );
+    this.packMesh = pack;
     if (this.role === 'seeker') {
       // Glowing radar antenna on seeker's pack
       const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.28, 6), this.soleMat);
@@ -368,7 +369,62 @@ export class CartoonCharacter {
   setFirstPersonHidden(hidden) {
     if (this.isFirstPersonHidden === hidden) return;
     this.isFirstPersonHidden = hidden;
-    this.bodyPivot.visible = !hidden;
+    this._syncVisibility();
+  }
+
+  _syncVisibility() {
+    if (this.propDisguise) {
+      this.bodyPivot.visible = false;
+      if (this.propMesh) this.propMesh.visible = !this.isFirstPersonHidden;
+    } else {
+      this.bodyPivot.visible = !this.isFirstPersonHidden;
+      if (this.propMesh) this.propMesh.visible = false;
+    }
+  }
+
+  /**
+   * Prop Hunt Morphing! Disguise as 'crate' | 'barrel' | 'beanbag' | 'box' or null (human)
+   */
+  setPropDisguise(propType) {
+    if (this.propMesh) {
+      this.root.remove(this.propMesh);
+      this.propMesh = null;
+    }
+    this.propDisguise = propType || null;
+    if (!this.propDisguise) {
+      this._syncVisibility();
+      return;
+    }
+
+    const g = new THREE.Group();
+    if (propType === 'crate') {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.35, 1.45), this.mat.crate);
+      m.position.y = 0.675; m.castShadow = true; m.receiveShadow = true; g.add(m);
+      const out = new THREE.Mesh(new THREE.BoxGeometry(1.51, 1.41, 1.51), this.mat.outline);
+      out.position.y = 0.675; g.add(out);
+    } else if (propType === 'barrel') {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.3, 14), this.mat.barrelRed);
+      m.position.y = 0.65; m.castShadow = true; m.receiveShadow = true; g.add(m);
+      const out = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, 1.34, 14), this.mat.outline);
+      out.position.y = 0.65; g.add(out);
+    } else if (propType === 'beanbag') {
+      const mat = this.mat.createToonColor(0x25b8c7);
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.75, 12, 10), mat);
+      m.scale.set(1.15, 0.72, 1.15); m.position.y = 0.48; m.castShadow = true; g.add(m);
+      const out = new THREE.Mesh(new THREE.SphereGeometry(0.79, 12, 10), this.mat.outline);
+      out.scale.set(1.15, 0.72, 1.15); out.position.y = 0.48; g.add(out);
+    } else {
+      // Office cardboard box
+      const mat = this.mat.createToonColor(0xc49562);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.92, 1.05), mat);
+      m.position.y = 0.46; m.castShadow = true; m.receiveShadow = true; g.add(m);
+      const tape = new THREE.Mesh(new THREE.BoxGeometry(1.07, 0.14, 0.24), this.mat.createToonColor(0xe6d4a8));
+      tape.position.y = 0.87; g.add(tape);
+    }
+    this.propMesh = g;
+    this.root.add(g);
+    this.landSquash = 0.22; // juicy pop bounce!
+    this._syncVisibility();
   }
 
   triggerLanding(impactSpeed) {
@@ -385,12 +441,6 @@ export class CartoonCharacter {
 
   /**
    * Smoothly animates all joints based on real-time physics & human movement state.
-   * @param {number} dt
-   * @param {object} state {
-   *   speed, maxSpeed, grounded, vy, crouching, rolling, rollProgress,
-   *   vaulting, vaultProgress, peeking (-1..1), coveringEyes, caught, alerted,
-   *   onFootstep: () => void
-   * }
    */
   updateAnimation(dt, state) {
     this.time += dt;
@@ -420,25 +470,50 @@ export class CartoonCharacter {
       this.seekerBeacon.scale.setScalar(pulse);
     }
 
-    // Automatic cartoon eye blinking
+    // Prop Hunt subtle hop bounce when moving disguised!
+    if (this.propDisguise && this.propMesh) {
+      const moving = state.speed > 0.4;
+      this.propMesh.position.y = moving ? Math.abs(Math.sin(this.time * 12)) * 0.16 : 0;
+      this.propMesh.rotation.z = moving ? Math.sin(this.time * 12) * 0.08 : 0;
+    }
+
+    // Dynamic Facial Expressions: Scared (Seeker close!) / Determined / Happy / Blinking!
+    const scared = !!state.scared && !state.caught;
     this.blinkTimer -= dt;
-    if (this.blinkTimer <= 0) {
+    let eyeScaleY = scared ? 1.24 : 1.0;
+    const eyeScaleX = scared ? 1.18 : 1.0;
+    if (this.blinkTimer <= 0 && !scared) {
       this.blinkProgress += dt * 11;
-      const scaleY = Math.max(0.08, Math.abs(Math.cos(this.blinkProgress * Math.PI)));
-      this.leftEyeGroup.scale.y = scaleY;
-      this.rightEyeGroup.scale.y = scaleY;
+      eyeScaleY = Math.max(0.08, Math.abs(Math.cos(this.blinkProgress * Math.PI)));
       if (this.blinkProgress >= 1) {
         this.blinkProgress = 0;
         this.blinkTimer = 2.0 + Math.random() * 3.5;
-        this.leftEyeGroup.scale.y = 1;
-        this.rightEyeGroup.scale.y = 1;
+        eyeScaleY = 1;
       }
     }
+    this.leftEyeGroup.scale.set(eyeScaleX, eyeScaleY, 1);
+    this.rightEyeGroup.scale.set(eyeScaleX, eyeScaleY, 1);
 
-    // Expressive eyebrows based on role/state
-    const targetBrowTilt = state.alerted || this.role === 'seeker' ? 0.28 : (state.crouching ? -0.12 : 0.0);
+    // Expressive eyebrows & mouth reaction
+    const targetBrowTilt = scared ? -0.32 : (state.alerted || this.role === 'seeker' ? 0.30 : (state.crouching ? -0.12 : 0.0));
+    const targetBrowY = scared ? 0.145 : 0.115;
     this.leftBrow.rotation.z = THREE.MathUtils.lerp(this.leftBrow.rotation.z, -targetBrowTilt, damp);
     this.rightBrow.rotation.z = THREE.MathUtils.lerp(this.rightBrow.rotation.z, targetBrowTilt, damp);
+    this.leftBrow.position.y = THREE.MathUtils.lerp(this.leftBrow.position.y, targetBrowY, damp);
+    this.rightBrow.position.y = THREE.MathUtils.lerp(this.rightBrow.position.y, targetBrowY, damp);
+
+    // Mouth opens/inverts when scared or panting!
+    const targetMouthRotZ = scared ? 0 : Math.PI;
+    const targetMouthScale = scared ? 1.25 : (this.emoteTimer > 0 ? 1.2 : 1.0);
+    this.mouth.rotation.z = THREE.MathUtils.lerp(this.mouth.rotation.z, targetMouthRotZ, damp);
+    this.mouth.scale.setScalar(THREE.MathUtils.lerp(this.mouth.scale.x, targetMouthScale, damp));
+
+    // Secondary motion backpack bounce!
+    if (this.packMesh) {
+      const bounce = state.speed > 0.5 ? Math.sin(this.walkPhase * 2) * 0.025 : 0;
+      this.packMesh.position.y = 0.26 + bounce - THREE.MathUtils.clamp(state.vy * 0.008, -0.05, 0.05);
+      this.packMesh.rotation.x = THREE.MathUtils.clamp(state.speed * 0.02, 0, 0.16);
+    }
 
     // Squash & stretch on landing / jumping
     const stretchY = 1 - this.landSquash + (!state.grounded ? THREE.MathUtils.clamp(state.vy * 0.018, -0.08, 0.12) : 0);

@@ -231,6 +231,7 @@ export class AIBot {
     this.character.root.rotation.y = this.facingYaw;
 
     const horizSpeed = Math.hypot(this.velocity.x, this.velocity.z);
+    const seekerDist = context.seeker ? this.position.distanceTo(context.seeker.position) : 99;
     this.character.updateAnimation(dt, {
       speed: this.vaulting ? 6 : horizSpeed,
       maxSpeed: moveSpeed,
@@ -245,6 +246,7 @@ export class AIBot {
       coveringEyes: this.coveringEyes,
       caught: this.caught,
       alerted: this.alerted,
+      scared: this.role === 'hider' && context.phase === 'SEEKING_PHASE' && seekerDist < 14,
     });
   }
 
@@ -257,12 +259,17 @@ export class AIBot {
     if (context.phase === 'SEEKING_PHASE' && seekerPos && distToSeeker < 16) {
       const eyeFrom = this.position.clone().add(new THREE.Vector3(0, 1.35, 0));
       const eyeTo = seekerPos.clone().add(new THREE.Vector3(0, 1.45, 0));
-      if (this.map.hasLineOfSight(eyeFrom, eyeTo)) {
+      const blockedBySmoke = context.vfx && context.vfx.blocksVision(eyeFrom, eyeTo);
+      if (!blockedBySmoke && this.map.hasLineOfSight(eyeFrom, eyeTo)) {
         if (this.state !== 'FLEEING') {
           this.state = 'FLEEING';
           this.crouching = false;
           this.alerted = true;
           this.stateTimer = 5.5;
+          if (this.character.propDisguise) {
+            this.character.setPropDisguise(null);
+            if (context.vfx) context.vfx.spawnMorphPoof(this.position);
+          }
           // Pick a distant hiding spot far away from the Seeker!
           const farSpots = [...this.map.hidingSpots].sort(
             (a, b) => b.pos.distanceTo(seekerPos) - a.pos.distanceTo(seekerPos)
@@ -300,12 +307,17 @@ export class AIBot {
       const steer = this._followPath(7.8);
       if (this.path.length === 0) {
         this.state = 'HIDING';
+        if (context.propHuntMode && !this.character.propDisguise) {
+          const props = ['crate', 'barrel', 'beanbag', 'box'];
+          this.character.setPropDisguise(props[Math.floor(Math.random() * props.length)]);
+          if (context.vfx) context.vfx.spawnMorphPoof(this.position);
+        }
       }
       return steer;
     }
 
-    // HIDING state: crouch low behind Dust II crates/corners!
-    this.crouching = true;
+    // HIDING state: crouch low (or stay disguised as a Prop in Prop Hunt mode!)
+    this.crouching = !this.character.propDisguise;
     this.alerted = false;
     if (this.hidingSpot) {
       this.facingYaw = this._lerpAngle(this.facingYaw, this.hidingSpot.facing, 1 - Math.exp(-5 * dt));
@@ -322,7 +334,7 @@ export class AIBot {
     this.coveringEyes = false;
     this.crouching = false;
 
-    // 1. Scan all uncaught Hiders with real Line-of-Sight & vision cone!
+    // 1. Scan all uncaught Hiders with real Line-of-Sight, Smoke Vision Blocking & Prop Hunt stealth!
     let spotted = null;
     let closestDist = Infinity;
     const eyeFrom = this.position.clone().add(new THREE.Vector3(0, 1.55, 0));
@@ -331,16 +343,17 @@ export class AIBot {
     for (const h of context.hiders) {
       if (h.caught) continue;
       const d = this.position.distanceTo(h.position);
-      // Harder to spot a crouched hider far away, easier if running in the open!
-      const maxSight = h.crouching ? 22 : 34;
+      const isStillProp = h.character.propDisguise && Math.hypot(h.velocity.x, h.velocity.z) < 0.4;
+      // Still disguised props are super stealthy unless Seeker gets right up close (< 7m)!
+      const maxSight = isStillProp ? 7.0 : (h.crouching ? 22 : 34);
       if (d > maxSight) continue;
 
       const toH = new THREE.Vector3().subVectors(h.position, this.position).setY(0).normalize();
       const dot = forward.dot(toH);
-      // 140° wide FOV, or 360° sense if right behind them (< 3.8m)
       if (dot > 0.25 || d < 3.8) {
         const targetEye = h.position.clone().add(new THREE.Vector3(0, h.crouching ? 0.85 : 1.35, 0));
-        if (this.map.hasLineOfSight(eyeFrom, targetEye)) {
+        const blockedBySmoke = context.vfx && context.vfx.blocksVision(eyeFrom, targetEye);
+        if (!blockedBySmoke && this.map.hasLineOfSight(eyeFrom, targetEye)) {
           if (d < closestDist) {
             closestDist = d;
             spotted = h;

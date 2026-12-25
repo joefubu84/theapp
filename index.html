@@ -74,6 +74,10 @@
             <span>STAMINA</span>
             <span id="action-hint">E: WHISTLE TAUNT (+50)</span>
           </div>
+          <div class="ability-row">
+            <span id="smoke-badge" class="ability-chip ready">💨 R: SMOKE READY</span>
+            <span id="morph-badge" class="ability-chip hidden">📦 G: PROP MORPH</span>
+          </div>
         </div>
 
         <!-- Bottom-Right: Compact Controls Guide -->
@@ -81,8 +85,10 @@
           <span><kbd>WASD</kbd> Gerak</span>
           <span><kbd>SHIFT</kbd> Lari</span>
           <span><kbd>C</kbd> Crouch</span>
-          <span><kbd>SPACE</kbd> Lompat / Vault</span>
-          <span><kbd>Q</kbd> Dive Roll</span>
+          <span><kbd>SPACE</kbd> Lompat/Vault</span>
+          <span><kbd>Q</kbd> Roll</span>
+          <span><kbd>R</kbd> Smoke</span>
+          <span><kbd>G</kbd> Prop</span>
           <span><kbd>Z</kbd><kbd>X</kbd> Peek</span>
           <span><kbd>V</kbd> Cam</span>
           <span><kbd>F</kbd> Emote</span>
@@ -92,25 +98,22 @@
         <div id="lock-hint" class="lock-hint">Klik skrin untuk kawal kamera dengan tetikus (ESC untuk lepas)</div>
       </header>
 
-      <!-- MAIN MENU OVERLAY (Floating cleanly over live animated 3D Dust II scene) -->
+      <!-- MAIN MENU OVERLAY -->
       <main id="menu-overlay" class="overlay-panel">
         <div class="menu-card">
-          <div class="menu-eyebrow">CS:GO INSPIRED • 3D HIDE &amp; SEEK ARENA</div>
+          <div class="menu-eyebrow">CS:GO INSPIRED • 3D HIDE &amp; SEEK + PROP HUNT</div>
           <h1 class="menu-title">DUSTY SEEKERS</h1>
-          <p class="menu-subtitle">
-            Main sorok-sorok 3D dengan karakter kartun fleksibel — lari, crouch, auto-vault crate, 360° dive roll &amp; peek di map pilihan bro!
-          </p>
 
           <div class="map-selector" role="radiogroup" aria-label="Pilih peta">
             <button id="select-map-palace" class="map-option active" data-map="palace">
-              <span class="map-tag">BARU • 2 TINGKAT</span>
+              <span class="map-tag">2 TINGKAT • GOLDEN HOUR</span>
               <span class="map-name">🏛️ Krakow Palace Office</span>
-              <span class="map-desc">Istana Eropah, halaman van, lounge, pejabat 2F &amp; balkoni</span>
+              <span class="map-desc">Istana Eropah, van, lounge, pejabat 2F &amp; balkoni</span>
             </button>
             <button id="select-map-dust2" class="map-option" data-map="dust2">
               <span class="map-tag">KLASIK • KARTUN</span>
               <span class="map-name">🏜️ Dust II Desert</span>
-              <span class="map-desc">Long A, Mid Doors, Catwalk, B Tunnels, Bombsite A &amp; B</span>
+              <span class="map-desc">Long A, Mid Doors, Catwalk, B Tunnels &amp; Sites</span>
             </button>
           </div>
 
@@ -118,7 +121,7 @@
             <button id="select-hider" class="role-option active" data-role="hider">
               <span class="role-icon">🥷</span>
               <span class="role-name">Jadi HIDER</span>
-              <span class="role-desc">Sembunyi & elak Seeker selama 2 minit</span>
+              <span class="role-desc">Sembunyi, guna Smoke &amp; elak Seeker</span>
             </button>
             <button id="select-seeker" class="role-option" data-role="seeker">
               <span class="role-icon">🔎</span>
@@ -127,23 +130,49 @@
             </button>
           </div>
 
-          <div class="settings-row">
-            <label for="bot-count">Bilangan AI Bots:</label>
-            <div class="seg-group" id="bot-count">
-              <button class="seg-btn" data-bots="3">3</button>
-              <button class="seg-btn active" data-bots="5">5</button>
-              <button class="seg-btn" data-bots="7">7</button>
+          <div class="settings-grid">
+            <div class="settings-row">
+              <span>Mode:</span>
+              <div class="seg-group" id="mode-select">
+                <button class="seg-btn wide active" data-mode="classic">Classic</button>
+                <button class="seg-btn wide" data-mode="prophunt">📦 Prop Hunt</button>
+              </div>
+            </div>
+            <div class="settings-row">
+              <span>AI Bots:</span>
+              <div class="seg-group" id="bot-count">
+                <button class="seg-btn" data-bots="3">3</button>
+                <button class="seg-btn active" data-bots="5">5</button>
+                <button class="seg-btn" data-bots="7">7</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="customizer-row">
+            <div class="swatch-group" aria-label="Warna Baju">
+              <button class="swatch active" data-color="0x2f94d4" style="background:#2f94d4" title="Biru"></button>
+              <button class="swatch" data-color="0x3cb371" style="background:#3cb371" title="Hijau"></button>
+              <button class="swatch" data-color="0xf29f24" style="background:#f29f24" title="Oren"></button>
+              <button class="swatch" data-color="0xe36283" style="background:#e36283" title="Merah Jambu"></button>
+              <button class="swatch" data-color="0x3a4654" style="background:#3a4654" title="Kelabu Gelap"></button>
+              <button class="swatch" data-color="0xd93d32" style="background:#d93d32" title="Merah"></button>
+            </div>
+            <div class="hat-group" aria-label="Gaya Topi">
+              <button class="hat-btn active" data-hat="beanie">Beanie</button>
+              <button class="hat-btn" data-hat="cap">Cap</button>
+              <button class="hat-btn" data-hat="spiky">Spiky</button>
+              <button class="hat-btn" data-hat="tactical_cap">Visor</button>
             </div>
           </div>
 
           <button id="btn-play" class="btn-primary">MULA MAIN SEKARANG</button>
 
           <div class="menu-controls-preview">
-            <span><strong>Space</strong> Lompat / Vault Crate</span>
-            <span><strong>Q</strong> Somersault Roll</span>
-            <span><strong>C</strong> Stealth Crouch</span>
-            <span><strong>Z / X</strong> Peek Corner</span>
-            <span><strong>V</strong> 3rd / 1st Person</span>
+            <span><strong>Space</strong> Lompat / Vault</span>
+            <span><strong>Q</strong> Dive Roll</span>
+            <span><strong>R</strong> Smoke Bomb</span>
+            <span><strong>G</strong> Prop Morph</span>
+            <span><strong>V</strong> 3rd / 1st Cam</span>
           </div>
         </div>
       </main>

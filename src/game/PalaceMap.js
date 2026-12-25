@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PalaceMaterials } from './PalaceMaterials.js';
+import { VFXManager } from './VFXManager.js';
 
 /**
  * Semi-Realistic Stylized 2-Story Krakow Palace & Modern Office Arena
@@ -25,6 +26,9 @@ export class PalaceMap {
     this.hidingSpots = [];
     this.waypoints = [];
     this.lights = [];
+    this.swayTrees = [];
+    this.flickerLights = [];
+    this.animTime = 0;
 
     this.bounds = { minX: -40, maxX: 40, minZ: -44, maxZ: 44 };
     this.spawnConfig = {
@@ -142,6 +146,7 @@ export class PalaceMap {
     for (const [lx, ly, lz, col, inten, dist] of interiorLights) {
       const pl = this._addLight(new THREE.PointLight(col, inten, dist, 1.4));
       pl.position.set(lx, ly, lz);
+      this.flickerLights.push({ light: pl, base: inten, phase: Math.random() * 10 });
     }
 
     // Soft hazy European clouds
@@ -277,12 +282,15 @@ export class PalaceMap {
     g.position.set(x, y, z);
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24 * scale, 0.34 * scale, 3.8 * scale, 8), this.mat.darkWood);
     trunk.position.y = 1.9 * scale; trunk.castShadow = true; g.add(trunk);
+    const crown = new THREE.Group();
     const blobs = [[0, 4.6, 0, 2.2], [-1.2, 4.1, 0.8, 1.6], [1.3, 4.3, -0.6, 1.7], [0.2, 5.8, 0.3, 1.5]];
     for (const [bx, by, bz, r] of blobs) {
       const f = new THREE.Mesh(new THREE.DodecahedronGeometry(r * scale, 1), this.mat.foliage);
       f.position.set(bx * scale, by * scale, bz * scale);
-      f.castShadow = true; f.receiveShadow = true; g.add(f);
+      f.castShadow = true; f.receiveShadow = true; crown.add(f);
     }
+    g.add(crown);
+    this.swayTrees.push({ mesh: crown, phase: Math.random() * 6.28 });
     this.group.add(g);
     this.colliders.push({ minX: x - 0.4, maxX: x + 0.4, minY: y, maxY: y + 4.0, minZ: z - 0.4, maxZ: z + 0.4, vaultable: false, tag: 'wall' });
   }
@@ -471,11 +479,19 @@ export class PalaceMap {
     this._addBox(12, 8.6, -24.5, 30.5, 9.2, 12.5, this.mat.slateRoof, { collide: false });
     this._addBox(-12, 8.6, -24.5, 12, 9.2, -16, this.mat.slateRoof, { collide: false });
     this._addBox(-12, 8.6, 4, 12, 9.2, 12.5, this.mat.slateRoof, { collide: false });
-    // Center translucent skylight pane over Attic Office!
+    // Center translucent skylight pane over Attic Office + Volumetric Golden Sunbeams!
     const skylight = new THREE.Mesh(new THREE.PlaneGeometry(24, 20), this.mat.skylightGlass);
     skylight.rotation.x = Math.PI / 2;
     skylight.position.set(0, 8.9, -6);
     this.group.add(skylight);
+
+    [[-5, 6.7, -9], [5, 6.7, -2], [0, 6.7, -14]].forEach(([bx, by, bz]) => {
+      const beam = VFXManager.createSunbeam(2.6, 5.4, 0xfff0c8, 0.11);
+      beam.position.set(bx, by, bz);
+      beam.rotation.z = -0.22;
+      beam.rotation.x = 0.14;
+      this.group.add(beam);
+    });
   }
 
   _buildGroundFloorInteriors() {
@@ -821,9 +837,17 @@ export class PalaceMap {
   }
 
   update(dt) {
+    this.animTime += dt;
     for (const c of this.clouds) {
       c.mesh.position.x += c.speed * dt;
       if (c.mesh.position.x > 105) c.mesh.position.x = -105;
+    }
+    for (const t of this.swayTrees) {
+      t.mesh.rotation.z = Math.sin(this.animTime * 1.4 + t.phase) * 0.038;
+      t.mesh.rotation.x = Math.cos(this.animTime * 1.1 + t.phase) * 0.025;
+    }
+    for (const fl of this.flickerLights) {
+      fl.light.intensity = fl.base * (0.94 + Math.sin(this.animTime * 6.5 + fl.phase) * 0.06);
     }
   }
 }
