@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { VFXManager } from './VFXManager.js';
+import { CyberpunkSkyline } from './CyberpunkSkyline.js';
 
 /**
  * Stylized Animated-Cartoon CS:GO Dust II Inspired Arena
@@ -83,27 +84,28 @@ export class Dust2Map {
   }
 
   _buildSkyAndLighting() {
-    // Warm sunlit cartoon desert sky dome
+    // Neo-Dust 2099 Cyber-Sunset Sky Dome (deep cyber twilight zenith -> magenta-coral dusk -> golden desert glow)
     const skyCanvas = document.createElement('canvas');
     skyCanvas.width = 16;
     skyCanvas.height = 256;
     const ctx = skyCanvas.getContext('2d');
     const grad = ctx.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0.0, '#3a86c8');
-    grad.addColorStop(0.45, '#78bce6');
-    grad.addColorStop(0.75, '#f6d6a8');
-    grad.addColorStop(1.0, '#f0b87d');
+    grad.addColorStop(0.0, '#14204a');
+    grad.addColorStop(0.38, '#3f3570');
+    grad.addColorStop(0.68, '#b8547a');
+    grad.addColorStop(0.86, '#f29a6b');
+    grad.addColorStop(1.0, '#f5c782');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 16, 256);
 
     const skyTex = new THREE.CanvasTexture(skyCanvas);
     skyTex.colorSpace = THREE.SRGBColorSpace;
-    const skyGeo = new THREE.SphereGeometry(220, 24, 16);
+    const skyGeo = new THREE.SphereGeometry(250, 24, 16);
     const skyMat = new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false });
     const skyMesh = new THREE.Mesh(skyGeo, skyMat);
     this.group.add(skyMesh);
 
-    this.scene.fog = new THREE.FogExp2(0xefd1a7, 0.0052);
+    this.scene.fog = new THREE.FogExp2(0xc48b78, 0.0038);
 
     // Hemisphere bounce light (bright azure sky + warm sand ground)
     const hemi = new THREE.HemisphereLight(0xcceaff, 0xd8a86c, 1.05);
@@ -650,29 +652,12 @@ export class Dust2Map {
     outerSand.position.y = -0.25;
     this.group.add(outerSand);
 
-    // Stylized Moroccan skyline domes & minarets outside the fortress walls
-    const buildings = [
-      [-62, 0, -40, 14, 18, 14, true],
-      [62, 0, -48, 16, 22, 16, true],
-      [64, 0, 15, 12, 16, 14, false],
-      [-64, 0, 28, 15, 19, 15, true],
-      [0, 0, -72, 22, 20, 14, true],
-      [-32, 0, 72, 16, 16, 14, false],
-      [36, 0, 70, 18, 21, 14, true],
-    ];
-    for (const [bx, by, bz, bw, bh, bd, hasDome] of buildings) {
-      const bMesh = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), this.mat.sandstone);
-      bMesh.position.set(bx, by + bh / 2, bz);
-      this.group.add(bMesh);
-      if (hasDome) {
-        const dome = new THREE.Mesh(
-          new THREE.SphereGeometry(bw * 0.38, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2),
-          this.mat.terracotta
-        );
-        dome.position.set(bx, by + bh, bz);
-        this.group.add(dome);
-      }
-    }
+    // Surrounding Neo-Dust 2099 Cyberpunk Megacity Skyline rising majestically behind the desert walls!
+    this.cyberSkyline = new CyberpunkSkyline(this.group, {
+      innerMinX: 48,
+      innerMinZ: 56,
+      theme: 'sunset',
+    });
 
     // Stylized cartoon Palm Trees peeking over walls & in T Spawn / Long A!
     const palms = [
@@ -1045,6 +1030,7 @@ export class Dust2Map {
 
   update(dt) {
     this.animTime += dt;
+    if (this.cyberSkyline) this.cyberSkyline.update(dt);
     // Gently drift cartoon desert clouds across the sky
     for (const c of this.clouds) {
       c.mesh.position.x += c.speed * dt;

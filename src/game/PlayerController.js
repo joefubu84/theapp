@@ -64,6 +64,11 @@ export class PlayerController {
     this.camInitialized = false;
     this.shakeTrauma = 0;
 
+    // Anime Action VFX cadence timers
+    this.sprintStreakTimer = 0;
+    this.dashTrailTimer = 0;
+    this.kiSparkTimer = 0;
+
     // Game-level locks (e.g., Seeker blind/frozen during Hiding Phase, or Player caught)
     this.frozen = false;
     this.coveringEyes = false;
@@ -113,6 +118,12 @@ export class PlayerController {
       }
       if ((code === 'KeyF' || key === 'f') && !this.frozen && !this.caught) {
         this.character.triggerEmote();
+        if (this.audio && this.audio.playPowerUp) this.audio.playPowerUp();
+        if (this.vfx) {
+          this.vfx.spawnJumpShockwave(this.position, this.character.auraColor);
+          this.vfx.spawnKiChargeSparks(this.position, this.character.auraColor);
+        }
+        this.addCameraShake(0.24);
       }
       if ((code === 'Space' || key === ' ') && !this.frozen && !this.caught) {
         this._tryJumpOrVault();
@@ -219,14 +230,18 @@ export class PlayerController {
       this.velocity.y = 0;
       this.crouchToggled = false;
       if (this.audio) this.audio.playVault();
+      if (this.vfx) this.vfx.spawnJumpShockwave(this.position, this.character.auraColor);
+      this.addCameraShake(0.12);
       return;
     }
 
-    // 2. Otherwise normal agile cartoon jump!
+    // 2. Otherwise explosive shonen anime leap!
     if (this.grounded) {
       this.velocity.y = 9.4;
       this.grounded = false;
       if (this.audio) this.audio.playJump();
+      if (this.vfx) this.vfx.spawnJumpShockwave(this.position, this.character.auraColor);
+      this.addCameraShake(0.15);
     }
   }
 
@@ -247,6 +262,8 @@ export class PlayerController {
     }
     this.facingYaw = Math.atan2(this.rollDir.x, this.rollDir.z);
     if (this.audio) this.audio.playRoll();
+    if (this.vfx) this.vfx.spawnFlashDashBurst(this.position, this.rollDir, this.character.auraColor, true);
+    this.addCameraShake(0.22);
   }
 
   _getMoveInputVector() {
@@ -383,8 +400,36 @@ export class PlayerController {
     this.character.root.rotation.y = this.facingYaw;
 
     const horizSpeed = Math.hypot(this.velocity.x, this.velocity.z);
-    if (this.rolling && this.vfx && Math.random() < 0.45) {
-      this.vfx.spawnFootstepDust(this.position, 1);
+    const moveFwd = new THREE.Vector3(Math.sin(this.facingYaw), 0, Math.cos(this.facingYaw));
+
+    // Continuous Shonen Action VFX (Sprint streaks, Flash-Step trails, Ki Charge sparks)
+    if (this.vfx) {
+      if (this.rolling) {
+        this.dashTrailTimer -= dt;
+        if (this.dashTrailTimer <= 0) {
+          this.dashTrailTimer = 0.075;
+          this.vfx.spawnFlashDashBurst(this.position, this.rollDir, this.character.auraColor, false);
+          this.vfx.spawnFootstepDust(this.position, 1);
+        }
+      } else if (this.sprinting && this.grounded && horizSpeed > 5.5) {
+        this.sprintStreakTimer -= dt;
+        if (this.sprintStreakTimer <= 0) {
+          this.sprintStreakTimer = 0.068;
+          this.vfx.spawnSprintStreak(this.position, moveFwd, this.character.auraColor);
+        }
+      } else {
+        this.sprintStreakTimer = 0;
+      }
+
+      if (this.character.emoteTimer > 0) {
+        this.kiSparkTimer -= dt;
+        if (this.kiSparkTimer <= 0) {
+          this.kiSparkTimer = 0.11;
+          this.vfx.spawnKiChargeSparks(this.position, this.character.auraColor);
+        }
+      } else {
+        this.kiSparkTimer = 0;
+      }
     }
 
     this.character.updateAnimation(dt, {
@@ -437,7 +482,7 @@ export class PlayerController {
       if (!prevGrounded && prevVy < -4.5) {
         this.character.triggerLanding(Math.abs(prevVy));
         if (this.audio) this.audio.playFootstep(0.42);
-        if (this.vfx) this.vfx.spawnLandingBurst(this.position);
+        if (this.vfx) this.vfx.spawnLandingShockwave(this.position, this.character.auraColor);
         if (prevVy < -9.5) this.addCameraShake(0.28);
       }
       this.velocity.y = 0;

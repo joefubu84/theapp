@@ -57,31 +57,91 @@ export class AudioManager {
   playJump() {
     if (!this._ready()) return;
     const now = this.ctx.currentTime;
+    // Crisp shonen leap pitch sweep + air burst whoosh
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(210, now);
-    osc.frequency.exponentialRampToValueAtTime(480, now + 0.14);
-    gain.gain.setValueAtTime(0.18, now);
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(220, now);
+    osc.frequency.exponentialRampToValueAtTime(640, now + 0.13);
+    gain.gain.setValueAtTime(0.2, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
     osc.connect(gain).connect(this.ctx.destination);
     osc.start(now);
     osc.stop(now + 0.17);
+
+    const len = Math.floor(this.ctx.sampleRate * 0.12);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.35));
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const filt = this.ctx.createBiquadFilter();
+    filt.type = 'highpass';
+    filt.frequency.value = 1200;
+    const ng = this.ctx.createGain();
+    ng.gain.setValueAtTime(0.16, now);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    src.connect(filt).connect(ng).connect(this.ctx.destination);
+    src.start(now);
   }
 
   playRoll() {
     if (!this._ready()) return;
     const now = this.ctx.currentTime;
+    // Flash-step sonic whoosh + sub punch
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(320, now);
-    osc.frequency.exponentialRampToValueAtTime(110, now + 0.22);
-    gain.gain.setValueAtTime(0.22, now);
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(420, now);
+    osc.frequency.exponentialRampToValueAtTime(95, now + 0.22);
+    const lpf = this.ctx.createBiquadFilter();
+    lpf.type = 'lowpass';
+    lpf.frequency.value = 950;
+    gain.gain.setValueAtTime(0.18, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-    osc.connect(gain).connect(this.ctx.destination);
+    osc.connect(lpf).connect(gain).connect(this.ctx.destination);
     osc.start(now);
     osc.stop(now + 0.25);
+
+    const len = Math.floor(this.ctx.sampleRate * 0.22);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.42));
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const filt = this.ctx.createBiquadFilter();
+    filt.type = 'bandpass';
+    filt.frequency.setValueAtTime(1800, now);
+    filt.frequency.exponentialRampToValueAtTime(420, now + 0.22);
+    const ng = this.ctx.createGain();
+    ng.gain.setValueAtTime(0.22, now);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    src.connect(filt).connect(ng).connect(this.ctx.destination);
+    src.start(now);
+  }
+
+  playPowerUp() {
+    if (!this._ready()) return;
+    const now = this.ctx.currentTime;
+    // Dragon Ball rising Ki aura flare chord!
+    const freqs = [180, 270, 360];
+    freqs.forEach((f, idx) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = idx === 0 ? 'sawtooth' : 'triangle';
+      osc.frequency.setValueAtTime(f, now);
+      osc.frequency.exponentialRampToValueAtTime(f * 2.15, now + 0.55);
+      const filt = this.ctx.createBiquadFilter();
+      filt.type = 'lowpass';
+      filt.frequency.setValueAtTime(600, now);
+      filt.frequency.exponentialRampToValueAtTime(2400, now + 0.55);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.09, now + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+      osc.connect(filt).connect(gain).connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.65);
+    });
   }
 
   playVault() {

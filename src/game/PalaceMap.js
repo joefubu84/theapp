@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PalaceMaterials } from './PalaceMaterials.js';
 import { VFXManager } from './VFXManager.js';
+import { CyberpunkSkyline } from './CyberpunkSkyline.js';
 
 /**
  * Semi-Realistic Stylized 2-Story Krakow Palace & Modern Office Arena
@@ -93,34 +94,42 @@ export class PalaceMap {
   }
 
   _buildSkyAndLighting() {
-    // Cool pale-teal overcast Krakow golden-hour sky dome (matching Behance palette!)
+    // Dramatic Cyberpunk 2099 Neon Twilight Sky Dome (deep indigo zenith -> magenta dusk -> cyan horizon!)
     const c = document.createElement('canvas');
     c.width = 16; c.height = 256;
     const ctx = c.getContext('2d');
     const g = ctx.createLinearGradient(0, 0, 0, 256);
-    g.addColorStop(0.0, '#6a8e9c');
-    g.addColorStop(0.42, '#95b2b8');
-    g.addColorStop(0.76, '#c6d1cc');
-    g.addColorStop(1.0, '#e0c6a2');
+    g.addColorStop(0.0, '#0a0f2c');
+    g.addColorStop(0.32, '#1d1847');
+    g.addColorStop(0.62, '#5c2262');
+    g.addColorStop(0.82, '#c43b78');
+    g.addColorStop(0.94, '#2aa8c8');
+    g.addColorStop(1.0, '#131d36');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 16, 256);
 
     const skyTex = new THREE.CanvasTexture(c);
     skyTex.colorSpace = THREE.SRGBColorSpace;
     const sky = new THREE.Mesh(
-      new THREE.SphereGeometry(220, 24, 16),
+      new THREE.SphereGeometry(250, 24, 16),
       new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false })
     );
     this.group.add(sky);
 
-    this.scene.fog = new THREE.FogExp2(0x9fb3b5, 0.0058);
+    // Subtle rain-slicked cyber-night cobblestone sheen
+    if (this.mat.cobble) {
+      this.mat.cobble.roughness = 0.44;
+      this.mat.cobble.metalness = 0.22;
+    }
 
-    // Cool sky / warm cobblestone hemisphere bounce
-    this._addLight(new THREE.HemisphereLight(0xb9d0d6, 0x8a7254, 0.92));
+    this.scene.fog = new THREE.FogExp2(0x1b1c3b, 0.0042);
 
-    // Warm low-angle golden-hour sunlight casting dramatic elongated courtyard shadows!
-    const sun = this._addLight(new THREE.DirectionalLight(0xffdca8, 1.85));
-    sun.position.set(-48, 36, 46);
+    // Vibrant cyberpunk hemisphere light (electric cyan sky + warm magenta-amber street bounce)
+    this._addLight(new THREE.HemisphereLight(0x88ccff, 0x7e4c70, 1.15));
+
+    // Crisp moonlight / neon-dusk key light so characters & palace remain bright and readable!
+    const sun = this._addLight(new THREE.DirectionalLight(0xe4f1ff, 1.65));
+    sun.position.set(-48, 38, 46);
     sun.castShadow = true;
     sun.shadow.mapSize.width = 2048;
     sun.shadow.mapSize.height = 2048;
@@ -131,17 +140,19 @@ export class PalaceMap {
     sun.shadow.camera.top = d; sun.shadow.camera.bottom = -d;
     sun.shadow.bias = -0.0006;
 
-    // Soft cool twilight bounce fill
-    const fill = this._addLight(new THREE.DirectionalLight(0x88b0c4, 0.48));
-    fill.position.set(42, 28, -36);
+    // Electric magenta-pink rim fill from the surrounding megacity billboards!
+    const fill = this._addLight(new THREE.DirectionalLight(0xff7ec4, 0.68));
+    fill.position.set(44, 28, -36);
 
-    // Warm golden chandelier lights inside Ground Floor Grand Hall & Lounge + Attic Office!
+    // Warm golden chandelier lights inside + Neon Cyan/Magenta courtyard glow!
     const interiorLights = [
-      [0, 3.4, 3, 0xffc675, 2.2, 22],
-      [0, 3.4, -12, 0xffc675, 2.2, 22],
-      [-20, 3.3, -6, 0xffd28a, 1.8, 18],
-      [18, 3.3, -4, 0xddeeff, 1.4, 18],
-      [0, 7.6, -6, 0xeef7ff, 1.8, 28],
+      [0, 3.4, 3, 0xffc675, 2.5, 24],
+      [0, 3.4, -12, 0xffc675, 2.5, 24],
+      [-20, 3.3, -6, 0xffd28a, 2.0, 20],
+      [18, 3.3, -4, 0x7df9ff, 1.9, 20],
+      [0, 7.6, -6, 0xeef7ff, 2.1, 30],
+      [-1, 4.6, 15.8, 0x00f0ff, 2.4, 22],   // Cyber cyan entrance glow
+      [20, 4.8, 16.5, 0xff2a7a, 2.4, 22],   // Cyber magenta balcony/garage glow
     ];
     for (const [lx, ly, lz, col, inten, dist] of interiorLights) {
       const pl = this._addLight(new THREE.PointLight(col, inten, dist, 1.4));
@@ -149,9 +160,9 @@ export class PalaceMap {
       this.flickerLights.push({ light: pl, base: inten, phase: Math.random() * 10 });
     }
 
-    // Soft hazy European clouds
-    const cloudMat = new THREE.MeshStandardMaterial({ color: 0xe8efee, roughness: 1, fog: false });
-    [[-45, 44, -55, 1.4], [30, 48, -68, 1.6], [62, 40, 12, 1.2], [-64, 42, 25, 1.3]].forEach(([cx, cy, cz, sc]) => {
+    // High atmospheric neon-lit cyber clouds
+    const cloudMat = new THREE.MeshStandardMaterial({ color: 0x5c5188, emissive: 0x261942, roughness: 1, fog: false });
+    [[-45, 58, -55, 1.4], [30, 64, -68, 1.6], [62, 54, 12, 1.2], [-64, 56, 25, 1.3]].forEach(([cx, cy, cz, sc]) => {
       const cg = new THREE.Group();
       [[0, 0, 0, 6], [-5, -0.7, 0.4, 4.3], [5, -0.5, -0.3, 4.5]].forEach(([px, py, pz, r]) => {
         const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), cloudMat);
@@ -612,25 +623,52 @@ export class PalaceMap {
   }
 
   _buildSkylineAndCranes() {
-    // Surrounding Krakow historic city block silhouettes
-    const blocks = [
-      [-60, 0, -25, 18, 17, 26, this.mat.stucco],
-      [60, 0, -20, 18, 19, 28, this.mat.brick],
-      [0, 0, -68, 42, 18, 16, this.mat.stucco],
-      [-55, 0, 42, 22, 15, 18, this.mat.brick],
-      [55, 0, 44, 20, 16, 18, this.mat.stucco],
-    ];
-    for (const [bx, by, bz, bw, bh, bd, m] of blocks) {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), m);
-      mesh.position.set(bx, by + bh / 2, bz);
-      this.group.add(mesh);
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.6, 1.6, bd + 0.6), this.mat.slateRoof);
-      roof.position.set(bx, by + bh + 0.8, bz);
-      this.group.add(roof);
-    }
+    // 1. REAL CYBERPUNK MEGACITY SURROUNDING SKYLINE (46 towering skyscrapers, glowing Japanese/cyber billboards, flying hover-cars & sky searchlights!)
+    this.cyberSkyline = new CyberpunkSkyline(this.group, {
+      innerMinX: 43,
+      innerMinZ: 47,
+      theme: 'night',
+    });
 
-    // Two Iconic Safety-Yellow Construction Tower Cranes rising above the Palace (just like Behance!)
-    [[-24, -46, 0.35], [28, -56, -0.55]].forEach(([cx, cz, rot]) => {
+    // 2. Cyberpunk Neon Architectural Accents on the Krakow Palace Facade & Modern Balcony!
+    const cyanNeon = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+    const pinkNeon = new THREE.MeshBasicMaterial({ color: 0xff2a7a });
+    const goldNeon = new THREE.MeshBasicMaterial({ color: 0xffd23f });
+
+    // Glowing cyan strip along Main Entrance Canopy & Modern 2F Balcony edge
+    const canopyTrim = new THREE.Mesh(new THREE.BoxGeometry(11.2, 0.14, 0.18), cyanNeon);
+    canopyTrim.position.set(-1.0, 3.85, 15.26);
+    this.group.add(canopyTrim);
+
+    const balconyTrim = new THREE.Mesh(new THREE.BoxGeometry(17.2, 0.16, 0.18), pinkNeon);
+    balconyTrim.position.set(19.5, 4.02, 17.12);
+    this.group.add(balconyTrim);
+
+    // Glowing neon light-bar above the Roll-Up Garage Door
+    const garageNeon = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.16, 0.18), cyanNeon);
+    garageNeon.position.set(20.5, 2.86, 12.48);
+    this.group.add(garageNeon);
+
+    // Glowing gold cornice accent on the Corner Turret crown
+    const turretNeon = new THREE.Mesh(new THREE.TorusGeometry(5.82, 0.08, 8, 28), goldNeon);
+    turretNeon.rotation.x = Math.PI / 2;
+    turretNeon.position.set(-30, 8.75, 10);
+    this.group.add(turretNeon);
+
+    // Rooftop Neon Cyber Sign perched on the Palace facade ("KRAKOW-X // 未来都市")
+    const palaceSignMat = this.cyberSkyline.billboardMats[2];
+    const palaceSign = new THREE.Mesh(new THREE.PlaneGeometry(11.5, 4.6), palaceSignMat);
+    palaceSign.position.set(-1, 11.4, 12.6);
+    this.group.add(palaceSign);
+    // Metal sign support struts
+    [-4.5, 2.5].forEach((sx) => {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 3.2, 6), this.mat.charcoalMetal);
+      post.position.set(sx, 9.8, 12.45);
+      this.group.add(post);
+    });
+
+    // Keep the iconic Safety-Yellow Construction Tower Cranes rising beside the neon megacity!
+    [[-24, -48, 0.35], [28, -56, -0.55]].forEach(([cx, cz, rot]) => {
       const crane = new THREE.Group();
       crane.position.set(cx, 0, cz);
       crane.rotation.y = rot;
@@ -838,6 +876,7 @@ export class PalaceMap {
 
   update(dt) {
     this.animTime += dt;
+    if (this.cyberSkyline) this.cyberSkyline.update(dt);
     for (const c of this.clouds) {
       c.mesh.position.x += c.speed * dt;
       if (c.mesh.position.x > 105) c.mesh.position.x = -105;

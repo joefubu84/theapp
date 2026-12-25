@@ -15,13 +15,13 @@ const SEEK_DURATION = 120;
 const PROP_TYPES = ['crate', 'barrel', 'beanbag', 'box', null];
 
 const CARTOON_HIDER_PALETTES = [
-  { name: 'Riko',  shirtColor: 0x2f94d4, accentColor: 0xffc23c, pantsColor: 0x34465a, skinColor: 0xffcfa3, hairColor: 0x3b261c, headwear: 'beanie' },
-  { name: 'Mika',  shirtColor: 0x3cb371, accentColor: 0xff7b54, pantsColor: 0x2d3f4a, skinColor: 0xf4bd90, hairColor: 0x241914, headwear: 'cap' },
-  { name: 'Zayn',  shirtColor: 0xf29f24, accentColor: 0x2a7f8a, pantsColor: 0x3d3840, skinColor: 0xd99b6c, hairColor: 0x1c1714, headwear: 'spiky' },
-  { name: 'Luna',  shirtColor: 0xe36283, accentColor: 0xffe066, pantsColor: 0x3a435e, skinColor: 0xffd7b5, hairColor: 0x5c3622, headwear: 'beanie' },
-  { name: 'Bobi',  shirtColor: 0x45a39b, accentColor: 0xf0c243, pantsColor: 0x3c4048, skinColor: 0xe5aa7d, hairColor: 0x2c1d15, headwear: 'cap' },
-  { name: 'Aiman', shirtColor: 0x5a8dee, accentColor: 0xff8b42, pantsColor: 0x2f3b4a, skinColor: 0xc98b5c, hairColor: 0x1e1815, headwear: 'spiky' },
-  { name: 'Tori',  shirtColor: 0x83b848, accentColor: 0xe35b44, pantsColor: 0x3d3c36, skinColor: 0xffcfa3, hairColor: 0x6b3f22, headwear: 'cap' },
+  { name: 'Renji',  shirtColor: 0xff7a1a, accentColor: 0x00f0ff, pantsColor: 0x1b2333, skinColor: 0xffd2a8, hairColor: 0xffcf33, headwear: 'shinobi',     auraColor: 0x00f0ff },
+  { name: 'Luka',   shirtColor: 0xe63946, accentColor: 0xffd23f, pantsColor: 0x1d3557, skinColor: 0xffcfa3, hairColor: 0x181820, headwear: 'strawhat',    auraColor: 0xff5a5f },
+  { name: 'Kaito',  shirtColor: 0xff6b00, accentColor: 0x1e88ff, pantsColor: 0xff6b00, skinColor: 0xf7c598, hairColor: 0xffd83b, headwear: 'spiky',       auraColor: 0xffd83b },
+  { name: 'Sora',   shirtColor: 0x1e88ff, accentColor: 0x00f0ff, pantsColor: 0x1a1f2e, skinColor: 0xffd7b5, hairColor: 0x1d2236, headwear: 'cyber_visor', auraColor: 0x00f0ff },
+  { name: 'Mika',   shirtColor: 0xe84393, accentColor: 0xffd23f, pantsColor: 0x222638, skinColor: 0xffd2a8, hairColor: 0x2d1832, headwear: 'shinobi',     auraColor: 0xff4da6 },
+  { name: 'Zoro',   shirtColor: 0x2ecc71, accentColor: 0xffd23f, pantsColor: 0x19232c, skinColor: 0xeec196, hairColor: 0x249c54, headwear: 'spiky',       auraColor: 0x38ff8c },
+  { name: 'Yuki',   shirtColor: 0x222a38, accentColor: 0xff2a7a, pantsColor: 0x141923, skinColor: 0xffd7b5, hairColor: 0xe8eef8, headwear: 'cyber_visor', auraColor: 0xa64dff },
 ];
 
 class DustySeekersGame {
@@ -36,18 +36,18 @@ class DustySeekersGame {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.12;
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.15, 320);
+    this.camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.15, 420);
 
     // Character cartoon materials, VFX engine & Active 3D Map
     this.materials = new ToonMaterials();
     this.vfx = new VFXManager(this.scene);
     this.selectedMap = 'palace'; // 'palace' | 'dust2'
     this.selectedMode = 'classic'; // 'classic' | 'prophunt'
-    this.playerSkinColor = 0x2f94d4;
-    this.playerHeadwear = 'beanie';
+    this.playerSkinColor = 0xff7a1a;
+    this.playerHeadwear = 'shinobi';
     this.map = null;
     this.minimap = null;
 
@@ -93,6 +93,7 @@ class DustySeekersGame {
     this.map = mapId === 'palace'
       ? new PalaceMap(this.scene)
       : new Dust2Map(this.scene, this.materials);
+    this.vfx.setAmbientTheme(mapId === 'palace' ? 0x66f4ff : 0xffd89b);
 
     if (!this.minimap) {
       this.minimap = new Minimap(document.getElementById('minimap-canvas'), this.map);
@@ -271,10 +272,16 @@ class DustySeekersGame {
     const spots = this.map.spawnConfig.showcaseSpots;
     spots.forEach((s, idx) => {
       const palette = idx === 1
-        ? { ...CARTOON_HIDER_PALETTES[0], shirtColor: this.playerSkinColor, headwear: this.playerHeadwear }
+        ? {
+            ...CARTOON_HIDER_PALETTES[0],
+            shirtColor: this.playerSkinColor,
+            headwear: this.playerHeadwear,
+            hairColor: this.playerHeadwear === 'spiky' ? 0xffd83b : 0x1a1a24,
+            auraColor: this.playerHeadwear === 'spiky' ? 0xffd83b : 0x00f0ff,
+          }
         : (s.role === 'seeker'
-          ? { shirtColor: 0xd93d32, accentColor: 0xffb830, headwear: 'tactical_cap' }
-          : CARTOON_HIDER_PALETTES[idx % CARTOON_HIDER_PALETTES.length]);
+          ? { shirtColor: 0xe02e4c, accentColor: 0x00f0ff, pantsColor: 0x161b26, headwear: 'cyber_visor', auraColor: 0xff2a6d }
+          : CARTOON_HIDER_PALETTES[(idx - 1) % CARTOON_HIDER_PALETTES.length]);
       const ch = new CartoonCharacter(this.materials, { role: s.role, ...palette });
       ch.root.position.set(s.pos[0], s.pos[1], s.pos[2]);
       ch.root.rotation.y = s.rot;
@@ -323,10 +330,15 @@ class DustySeekersGame {
     const availableSpots = [...this.map.hidingSpots].sort(() => Math.random() - 0.5);
     let spotIdx = 0;
 
-    // 1. Spawn Player Character with custom outfit color & headwear!
+    // 1. Spawn Player Shonen Action Hero with custom outfit color & style!
+    const playerAura = this.selectedRole === 'seeker'
+      ? 0xff2a6d
+      : (this.playerHeadwear === 'spiky' ? 0xffd83b : (this.playerHeadwear === 'strawhat' ? 0xff5a5f : 0x00f0ff));
+    const playerHair = this.playerHeadwear === 'spiky' ? 0xffd83b : 0x1a1a24;
+
     const playerPalette = this.selectedRole === 'seeker'
-      ? { name: 'Bro (Seeker)', role: 'seeker', shirtColor: this.playerSkinColor, accentColor: 0xffb830, pantsColor: 0x25303d, headwear: this.playerHeadwear }
-      : { name: 'Bro (Hider)', role: 'hider', ...CARTOON_HIDER_PALETTES[0], shirtColor: this.playerSkinColor, headwear: this.playerHeadwear };
+      ? { name: 'Bro (Seeker)', role: 'seeker', shirtColor: this.playerSkinColor, accentColor: 0x00f0ff, pantsColor: 0x161b26, hairColor: playerHair, headwear: this.playerHeadwear, auraColor: playerAura }
+      : { name: 'Bro (Hider)', role: 'hider', ...CARTOON_HIDER_PALETTES[0], shirtColor: this.playerSkinColor, hairColor: playerHair, headwear: this.playerHeadwear, auraColor: playerAura };
 
     const playerChar = new CartoonCharacter(this.materials, playerPalette);
     this.entityGroup.add(playerChar.root);
@@ -349,12 +361,13 @@ class DustySeekersGame {
     // 2. Spawn AI Seeker (if Player is Hider)
     if (this.selectedRole === 'hider') {
       const seekerChar = new CartoonCharacter(this.materials, {
-        name: 'Kapten Cari',
+        name: 'Kapten Cyber',
         role: 'seeker',
-        shirtColor: 0xd93d32,
-        accentColor: 0xffb830,
-        pantsColor: 0x25303d,
-        headwear: 'tactical_cap',
+        shirtColor: 0xe02e4c,
+        accentColor: 0x00f0ff,
+        pantsColor: 0x161b26,
+        headwear: 'cyber_visor',
+        auraColor: 0xff2a6d,
       });
       this.entityGroup.add(seekerChar.root);
       const seekerBot = new AIBot(seekerChar, this.map, 'seeker');

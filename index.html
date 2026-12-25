@@ -3,9 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Dusty Seekers — 3D Animated Cartoon Hide & Seek on a classic CS:GO Dust II inspired arena with flexible human movement, parkour vaulting, dive rolls, and AI bots." />
-    <title>Dusty Seekers — 3D Cartoon Hide & Seek (Dust II)</title>
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23d95d39' stroke='%23241b15' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='32' font-family='sans-serif' font-weight='bold' fill='%23fffaf0'%3ED%3C/text%3E%3C/svg%3E" />
+    <meta name="description" content="Dusty Seekers — 3D Shonen Anime Hide & Seek in Cyberpunk 2099 arenas with Naruto sprint, jump shockwaves, Ki power-ups, Prop Hunt, and AI bots." />
+    <title>Dusty Seekers — 3D Anime Hide & Seek (Cyberpunk 2099)</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ff7a1a' stroke='%23161b26' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='32' font-family='sans-serif' font-weight='bold' fill='%23fffaf0'%3ED%3C/text%3E%3C/svg%3E" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
@@ -28,7 +28,7 @@
 
       <!-- IN-GAME TACTICAL CARTOON HUD -->
       <header id="hud" class="hidden">
-        <!-- Top-Left: Dust II Radar + Callout -->
+        <!-- Top-Left: Map Radar + Callout -->
         <div class="hud-radar-wrap">
           <canvas id="minimap-canvas" width="168" height="168"></canvas>
           <div id="zone-callout" class="zone-pill">MID DOORS</div>
@@ -83,15 +83,15 @@
         <!-- Bottom-Right: Compact Controls Guide -->
         <div id="controls-bar" class="controls-bar">
           <span><kbd>WASD</kbd> Gerak</span>
-          <span><kbd>SHIFT</kbd> Lari</span>
+          <span><kbd>SHIFT</kbd> Ninja Sprint</span>
+          <span><kbd>SPACE</kbd> Jump FX</span>
+          <span><kbd>Q</kbd> Flash Roll</span>
+          <span><kbd>F</kbd> Ki Aura</span>
           <span><kbd>C</kbd> Crouch</span>
-          <span><kbd>SPACE</kbd> Lompat/Vault</span>
-          <span><kbd>Q</kbd> Roll</span>
           <span><kbd>R</kbd> Smoke</span>
           <span><kbd>G</kbd> Prop</span>
           <span><kbd>Z</kbd><kbd>X</kbd> Peek</span>
           <span><kbd>V</kbd> Cam</span>
-          <span><kbd>F</kbd> Emote</span>
         </div>
 
         <!-- Pointer Lock Hint Banner -->
@@ -101,19 +101,19 @@
       <!-- MAIN MENU OVERLAY -->
       <main id="menu-overlay" class="overlay-panel">
         <div class="menu-card">
-          <div class="menu-eyebrow">CS:GO INSPIRED • 3D HIDE &amp; SEEK + PROP HUNT</div>
+          <div class="menu-eyebrow">SHONEN ANIME HEROES • CYBERPUNK 2099 ARENA</div>
           <h1 class="menu-title">DUSTY SEEKERS</h1>
 
           <div class="map-selector" role="radiogroup" aria-label="Pilih peta">
             <button id="select-map-palace" class="map-option active" data-map="palace">
-              <span class="map-tag">2 TINGKAT • GOLDEN HOUR</span>
-              <span class="map-name">🏛️ Krakow Palace Office</span>
-              <span class="map-desc">Istana Eropah, van, lounge, pejabat 2F &amp; balkoni</span>
+              <span class="map-tag">2 TINGKAT • CYBERPUNK CITY</span>
+              <span class="map-name">🌃 Cyber-Krakow 2099</span>
+              <span class="map-desc">Istana 2F neon, hover-cars &amp; megacity skyline</span>
             </button>
             <button id="select-map-dust2" class="map-option" data-map="dust2">
-              <span class="map-tag">KLASIK • KARTUN</span>
-              <span class="map-name">🏜️ Dust II Desert</span>
-              <span class="map-desc">Long A, Mid Doors, Catwalk, B Tunnels &amp; Sites</span>
+              <span class="map-tag">CS:GO KLASIK • CYBER HORIZON</span>
+              <span class="map-name">🏜️ Neo-Dust II 2099</span>
+              <span class="map-desc">Long A, Mid Doors, Catwalk &amp; skyline cyberpunk</span>
             </button>
           </div>
 
@@ -121,12 +121,12 @@
             <button id="select-hider" class="role-option active" data-role="hider">
               <span class="role-icon">🥷</span>
               <span class="role-name">Jadi HIDER</span>
-              <span class="role-desc">Sembunyi, guna Smoke &amp; elak Seeker</span>
+              <span class="role-desc">Ninja Sprint, guna Smoke &amp; elak Seeker</span>
             </button>
             <button id="select-seeker" class="role-option" data-role="seeker">
-              <span class="role-icon">🔎</span>
+              <span class="role-icon">⚡</span>
               <span class="role-name">Jadi SEEKER</span>
-              <span class="role-desc">Cari &amp; tangkap semua Hider dalam peta</span>
+              <span class="role-desc">Kejar &amp; tangkap semua Anime Hider</span>
             </button>
           </div>
 
@@ -149,30 +149,30 @@
           </div>
 
           <div class="customizer-row">
-            <div class="swatch-group" aria-label="Warna Baju">
-              <button class="swatch active" data-color="0x2f94d4" style="background:#2f94d4" title="Biru"></button>
-              <button class="swatch" data-color="0x3cb371" style="background:#3cb371" title="Hijau"></button>
-              <button class="swatch" data-color="0xf29f24" style="background:#f29f24" title="Oren"></button>
-              <button class="swatch" data-color="0xe36283" style="background:#e36283" title="Merah Jambu"></button>
-              <button class="swatch" data-color="0x3a4654" style="background:#3a4654" title="Kelabu Gelap"></button>
-              <button class="swatch" data-color="0xd93d32" style="background:#d93d32" title="Merah"></button>
+            <div class="swatch-group" aria-label="Warna Kostum Hero">
+              <button class="swatch active" data-color="0xff7a1a" style="background:#ff7a1a" title="Shonen Orange"></button>
+              <button class="swatch" data-color="0xe63946" style="background:#e63946" title="Pirate Crimson"></button>
+              <button class="swatch" data-color="0x1e88ff" style="background:#1e88ff" title="Cyber Blue"></button>
+              <button class="swatch" data-color="0x2ecc71" style="background:#2ecc71" title="Emerald Shinobi"></button>
+              <button class="swatch" data-color="0xe84393" style="background:#e84393" title="Neon Magenta"></button>
+              <button class="swatch" data-color="0x222a38" style="background:#222a38" title="Shadow Ninja"></button>
             </div>
-            <div class="hat-group" aria-label="Gaya Topi">
-              <button class="hat-btn active" data-hat="beanie">Beanie</button>
-              <button class="hat-btn" data-hat="cap">Cap</button>
-              <button class="hat-btn" data-hat="spiky">Spiky</button>
-              <button class="hat-btn" data-hat="tactical_cap">Visor</button>
+            <div class="hat-group" aria-label="Gaya Anime Hero">
+              <button class="hat-btn active" data-hat="shinobi">Shinobi</button>
+              <button class="hat-btn" data-hat="strawhat">Straw Hat</button>
+              <button class="hat-btn" data-hat="spiky">Super Spiky</button>
+              <button class="hat-btn" data-hat="cyber_visor">Cyber Visor</button>
             </div>
           </div>
 
           <button id="btn-play" class="btn-primary">MULA MAIN SEKARANG</button>
 
           <div class="menu-controls-preview">
-            <span><strong>Space</strong> Lompat / Vault</span>
-            <span><strong>Q</strong> Dive Roll</span>
+            <span><strong>Shift</strong> Ninja Sprint FX</span>
+            <span><strong>Space</strong> Jump Shockwave</span>
+            <span><strong>Q</strong> Flash Roll</span>
+            <span><strong>F</strong> Ki Power-Up</span>
             <span><strong>R</strong> Smoke Bomb</span>
-            <span><strong>G</strong> Prop Morph</span>
-            <span><strong>V</strong> 3rd / 1st Cam</span>
           </div>
         </div>
       </main>

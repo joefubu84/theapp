@@ -231,6 +231,11 @@ export class AIBot {
     this.character.root.rotation.y = this.facingYaw;
 
     const horizSpeed = Math.hypot(this.velocity.x, this.velocity.z);
+    if (context.vfx && this.grounded && !this.character.propDisguise && horizSpeed > 6.6 && Math.random() < 0.22) {
+      const botFwd = new THREE.Vector3(Math.sin(this.facingYaw), 0, Math.cos(this.facingYaw));
+      context.vfx.spawnSprintStreak(this.position, botFwd, this.character.auraColor);
+    }
+
     const seekerDist = context.seeker ? this.position.distanceTo(context.seeker.position) : 99;
     this.character.updateAnimation(dt, {
       speed: this.vaulting ? 6 : horizSpeed,
@@ -278,13 +283,16 @@ export class AIBot {
           this.hidingSpot = pick;
           this.path = this._computePath(this.position, pick.pos);
 
-          // Dramatic cartoon parkour roll to dodge Seeker!
+          // Dramatic shonen flash-step roll to dodge Seeker!
           if (this.rollCooldown <= 0 && this.grounded && distToSeeker < 11) {
             this.rolling = true;
             this.rollTimer = 0;
             this.rollCooldown = 4.0;
             this.rollDir.subVectors(this.position, seekerPos).setY(0).normalize();
             this.facingYaw = Math.atan2(this.rollDir.x, this.rollDir.z);
+            if (context.vfx) {
+              context.vfx.spawnFlashDashBurst(this.position, this.rollDir, this.character.auraColor, true);
+            }
           }
         }
       }

@@ -1,30 +1,23 @@
-# Dusty Seekers — 3D Cartoon Hide & Seek (CS:GO Dust II Inspired)
+# Dusty Seekers — 3D Shonen Anime Hide & Seek (Cyberpunk 2099)
 
-3D browser-based Hide & Seek game built with **Three.js + Vite**, featuring an animated cel-shaded cartoon character with flexible human movement on a classic **CS:GO Dust II** inspired arena.
+Play live online: **https://joefubu84.github.io/theapp/**
 
 ## Features
-- **Map Selector (2 Playable CS:GO Inspired Maps)**:
-  - **🏛️ Krakow Palace Office (2-Story, Semi-Realistic Stylized)**: Inspired by *CS:GO Map Experiment (Codewise, Krakow)* — golden-hour cobblestone courtyard, rounded corner turret, white box van, utility truck, roll-up garage door with hazard bollards, exterior construction scaffold ramp, red-brick tower & yellow tower cranes, 1F grand chandelier hallway, modern lounge (sofas + colorful beanbags), garage bay, 2F skylit open-plan attic office with Y-columns & dual-monitor desks, and front modern balcony!
-  - **🏜️ Dust II Desert (Cartoon Cel-Shaded)**: T Spawn, Suicide / Mid, X-Box, Mid Doors, Catwalk / Short A, Long Doors, Long Pit, Long Car, A Ramp, Bombsite A (Goose), CT Spawn, Upper & Lower B Tunnels, B Doors, vaultable B Window, B Car, and Bombsite B (Back Plat).
-- **Animated Cartoon Human Character**: Articulated multi-jointed rig with procedural breathing, walk/run/sprint gait, stealth crouch, jump & squash-stretch landing, **360° parkour dive roll**, **auto-vault crate mantling**, **corner peek lean**, blinking eyes, dizzy caught stars, and dance emote.
-- **Play as Hider or Seeker vs AI Bots**: Waypoint pathfinding, real line-of-sight raycasting, footstep/whistle hearing, heartbeat proximity tension, CS:GO-style circular radar minimap, and procedural Web Audio SFX.
-- **Dual Camera**: Switch seamlessly between **3rd-Person** and **1st-Person** (`V`).
+- **Japanese Shonen Action Hero Characters**: Inspired by *Dragon Ball*, *Naruto*, and *One Piece* — athletic V-taper silhouettes, martial-arts obi sashes, fluttering hero scarves, sharp anime eyes, and 4 customizable hero styles (`Shinobi` headband with fluttering cloth tails, `Straw Hat`, `Super Spiky` golden hair, and `Cyber Visor`).
+- **Anime Action Animations & VFX**:
+  - **Naruto-Style High-Speed Ninja Sprint (`Shift`)**: 45° forward lean, arms swept back, glowing horizontal anime speed streaks, and ground sparks.
+  - **Explosive Shonen Jump (`Space`)**: Expanding dual aura shockwave rings, radial wind-slash sparks, heavy landing shockwave, and smooth auto-vaulting over ledges/crates.
+  - **Flash-Step Dive Roll (`Q`)**: 360° somersault burst with vertical sonic-boom torus rings and glowing energy trails.
+  - **Dragon Ball Ki Power-Up (`F`)**: Flaring additive Ki aura shell, rising energy flames, pulsing ground ring, and harmonic power-up SFX.
+- **Real Cyberpunk 2099 Surrounding Megacity Skyline**: 46 towering brutalist neon skyscrapers with procedural lit window grids, glowing Japanese/cyber holographic billboards (`ネオ東京`, `忍 SHINOBI`, `未来都市 KRAKOW-X`, `気 KI-CORE`, `海賊王`), sweeping volumetric sky-searchlights, and 22 animated flying hover-cars with glowing headlight/taillight trails.
+- **2 Playable Arenas**:
+  - **🌃 Cyber-Krakow 2099**: 2-story stylized European palace & modern skylit attic office with neon accents, wet-sheen cobblestones, corner turret, van, truck, 1F chandelier hall, modern lounge, garage bay, and 2F neon balcony.
+  - **🏜️ Neo-Dust II 2099**: Classic CS:GO Dust II layout (T Spawn, Long A, Catwalk, Mid Doors, B Tunnels, Bombsites A & B) ringed by a dramatic cyber-sunset megacity horizon.
+- **Classic Hide & Seek + Prop Hunt (`G`) + Tactical Smoke Bombs (`R`)** that genuinely block AI Seeker line-of-sight!
 
-## Run Locally
+## Development
 ```bash
 npm install
 npm run dev
+npm run build
 ```
-Then open the local Vite URL printed in your terminal (default `http://localhost:5173`).
-
-## Controls
-- `WASD` — Move
-- `Shift` — Sprint
-- `C` / `Ctrl` — Crouch / Stealth Sneak
-- `Space` — Jump / Auto-Vault over crates & B Window
-- `Q` — Tactical 360° Dive Roll
-- `Z` / `X` — Peek Left / Right around corners
-- `V` — Toggle 3rd-Person / 1st-Person Camera
-- `E` / Left Click — Tag Hider (Seeker) or Whistle Taunt +50 pts (Hider)
-- `F` — Cartoon Wave / Dance Emote
-- Click canvas for Pointer Lock mouse look (`ESC` to release), or drag mouse / use arrow keys.
