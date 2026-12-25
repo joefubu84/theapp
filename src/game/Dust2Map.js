@@ -20,6 +20,47 @@ export class Dust2Map {
     this.clouds = [];
     this.hidingSpots = [];
     this.waypoints = [];
+    this.lights = [];
+
+    this.spawnConfig = {
+      seekerPos: new THREE.Vector3(1, 0, -40),
+      seekerYaw: 0,
+      seekerOpeningTarget: new THREE.Vector3(1.5, 0, 8),
+      hiderSpawns: [
+        new THREE.Vector3(0, 2.0, 45),
+        new THREE.Vector3(-6, 2.0, 46),
+        new THREE.Vector3(6, 2.0, 46),
+        new THREE.Vector3(-12, 2.0, 44),
+        new THREE.Vector3(12, 2.0, 44),
+        new THREE.Vector3(-4, 2.0, 49),
+        new THREE.Vector3(4, 2.0, 49),
+        new THREE.Vector3(0, 2.0, 41),
+      ],
+      hiderYaw: Math.PI,
+      showcaseSpots: [
+        { pos: [0, 0, -4], rot: 0.2, role: 'seeker' },
+        { pos: [-5, 0, -10], rot: 0.8, role: 'hider' },
+        { pos: [13, 3.0, -8], rot: -0.6, role: 'hider' },
+        { pos: [26, 3.0, -40], rot: -0.4, role: 'hider' },
+      ],
+      menuOrbitCenter: new THREE.Vector3(4, 2.5, -14),
+      menuOrbitRadius: 34,
+      menuOrbitHeight: 16,
+    };
+
+    this.minimapConfig = {
+      minX: -48, maxX: 48, minZ: -56, maxZ: 56,
+      groundMinX: -46, groundMaxX: 46, groundMinZ: -54, groundMaxZ: 54,
+      labels: [
+        { text: 'A', x: 31, z: -44, color: '#e65545', bold: true },
+        { text: 'B', x: -32, z: -38, color: '#e65545', bold: true },
+        { text: 'MID', x: 0, z: 4, color: 'rgba(244,232,209,0.55)', bold: false },
+        { text: 'LONG', x: 33, z: -4, color: 'rgba(244,232,209,0.55)', bold: false },
+        { text: 'TUN', x: -31, z: 4, color: 'rgba(244,232,209,0.55)', bold: false },
+        { text: 'T', x: 0, z: 46, color: '#f0b84c', bold: true },
+        { text: 'CT', x: 2, z: -40, color: '#61b3e8', bold: true },
+      ],
+    };
 
     this._buildSkyAndLighting();
     this._buildFloorAndBoundaries();
@@ -30,6 +71,12 @@ export class Dust2Map {
     this._buildBTunnelsAndBSite();
     this._buildSceneryOutside();
     this._setupNavigationAndHidingSpots();
+  }
+
+  dispose() {
+    this.scene.remove(this.group);
+    for (const l of this.lights) this.scene.remove(l);
+    this.lights = [];
   }
 
   _buildSkyAndLighting() {
@@ -59,6 +106,7 @@ export class Dust2Map {
     const hemi = new THREE.HemisphereLight(0xcceaff, 0xd8a86c, 1.05);
     hemi.position.set(0, 60, 0);
     this.scene.add(hemi);
+    this.lights.push(hemi);
 
     // Golden afternoon sun with crisp cartoon shadows
     const sun = new THREE.DirectionalLight(0xfff1d6, 1.55);
@@ -75,11 +123,13 @@ export class Dust2Map {
     sun.shadow.camera.bottom = -d;
     sun.shadow.bias = -0.0005;
     this.scene.add(sun);
+    this.lights.push(sun);
 
     // Soft opposite fill light so shadows stay vibrant (classic cartoon look)
     const fill = new THREE.DirectionalLight(0x8bc1e8, 0.45);
     fill.position.set(-40, 30, -35);
     this.scene.add(fill);
+    this.lights.push(fill);
 
     // Fluffy stylized cartoon clouds
     const cloudMat = new THREE.MeshToonMaterial({ color: 0xfffaf2, gradientMap: this.mat.gradientMap, fog: false });

@@ -2,14 +2,15 @@ import './style.css';
 import * as THREE from 'three';
 import { ToonMaterials } from './game/ToonMaterials.js';
 import { Dust2Map } from './game/Dust2Map.js';
+import { PalaceMap } from './game/PalaceMap.js';
 import { CartoonCharacter } from './game/CartoonCharacter.js';
 import { PlayerController } from './game/PlayerController.js';
 import { AIBot } from './game/AIController.js';
 import { AudioManager } from './game/AudioManager.js';
 import { Minimap } from './game/Minimap.js';
 
-const HIDE_DURATION = 15; // seconds for Hiders to dash & hide across Dust II
-const SEEK_DURATION = 120; // 2 minutes main match
+const HIDE_DURATION = 15;
+const SEEK_DURATION = 120;
 
 const CARTOON_HIDER_PALETTES = [
   { name: 'Riko',  shirtColor: 0x2f94d4, accentColor: 0xffc23c, pantsColor: 0x34465a, skinColor: 0xffcfa3, hairColor: 0x3b261c, headwear: 'beanie' },
@@ -38,10 +39,11 @@ class DustySeekersGame {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.15, 320);
 
-    // Build stylized cartoon materials & Dust II 3D map
+    // Character cartoon materials + Active 3D Map (default to new Krakow Palace Office!)
     this.materials = new ToonMaterials();
-    this.map = new Dust2Map(this.scene, this.materials);
-    this.minimap = new Minimap(document.getElementById('minimap-canvas'), this.map);
+    this.selectedMap = 'palace'; // 'palace' | 'dust2'
+    this.map = null;
+    this.minimap = null;
 
     // Match state
     this.state = 'MENU'; // MENU | HIDING_PHASE | SEEKING_PHASE | ROUND_OVER
@@ -62,16 +64,34 @@ class DustySeekersGame {
     this.seekerEntity = null;
     this.hiderEntities = [];
     this.showcaseChars = [];
-    this.menuOrbitAngle = 0.4;
+    this.menuOrbitAngle = 0.35;
 
     this._cacheUI();
     this._bindUI();
-    this._spawnMenuShowcase();
+    this._loadMap(this.selectedMap);
 
     window.addEventListener('resize', () => this._onResize());
 
     this.clock = new THREE.Clock();
     this._loop();
+  }
+
+  _loadMap(mapId) {
+    if (this.map && this.map.dispose) this.map.dispose();
+    this.selectedMap = mapId;
+    this.map = mapId === 'palace'
+      ? new PalaceMap(this.scene)
+      : new Dust2Map(this.scene, this.materials);
+
+    if (!this.minimap) {
+      this.minimap = new Minimap(document.getElementById('minimap-canvas'), this.map);
+    } else {
+      this.minimap.setMap(this.map);
+    }
+
+    if (this.state === 'MENU' || this.state === 'ROUND_OVER') {
+      this._spawnMenuShowcase();
+    }
   }
 
   _cacheUI() {
@@ -106,6 +126,15 @@ class DustySeekersGame {
   }
 
   _bindUI() {
+    // Map selector cards (live-switches 3D background immediately!)
+    document.querySelectorAll('.map-option').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.map-option').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        this._loadMap(btn.dataset.map);
+      });
+    });
+
     // Role cards
     document.querySelectorAll('.role-option').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -183,24 +212,22 @@ class DustySeekersGame {
   }
 
   /**
-   * Populates Dust II Mid & A Site with lively dancing cartoon characters for the live Title Screen!
+   * Populates the active map with lively dancing cartoon characters for the live Title Screen!
    */
   _spawnMenuShowcase() {
     this._clearEntities();
-    const spots = [
-      { pos: [0, 0, -4], rot: 0.2, role: 'seeker', palette: { shirtColor: 0xd93d32, accentColor: 0xffb830, headwear: 'tactical_cap' } },
-      { pos: [-5, 0, -10], rot: 0.8, role: 'hider', palette: CARTOON_HIDER_PALETTES[0] },
-      { pos: [13, 3.0, -8], rot: -0.6, role: 'hider', palette: CARTOON_HIDER_PALETTES[1] },
-      { pos: [26, 3.0, -40], rot: -0.4, role: 'hider', palette: CARTOON_HIDER_PALETTES[2] },
-    ];
-    for (const s of spots) {
-      const ch = new CartoonCharacter(this.materials, { role: s.role, ...s.palette });
+    const spots = this.map.spawnConfig.showcaseSpots;
+    spots.forEach((s, idx) => {
+      const palette = s.role === 'seeker'
+        ? { shirtColor: 0xd93d32, accentColor: 0xffb830, headwear: 'tactical_cap' }
+        : CARTOON_HIDER_PALETTES[idx % CARTOON_HIDER_PALETTES.length];
+      const ch = new CartoonCharacter(this.materials, { role: s.role, ...palette });
       ch.root.position.set(s.pos[0], s.pos[1], s.pos[2]);
       ch.root.rotation.y = s.rot;
       ch.triggerEmote();
       this.entityGroup.add(ch.root);
       this.showcaseChars.push(ch);
-    }
+    });
   }
 
   returnToMenu() {
@@ -230,19 +257,11 @@ class DustySeekersGame {
     this.ui.hud.classList.remove('hidden');
     this.ui.dangerVignette.style.opacity = '0';
 
-    const tSpawnPositions = [
-      new THREE.Vector3(0, 2.0, 45),
-      new THREE.Vector3(-6, 2.0, 46),
-      new THREE.Vector3(6, 2.0, 46),
-      new THREE.Vector3(-12, 2.0, 44),
-      new THREE.Vector3(12, 2.0, 44),
-      new THREE.Vector3(-4, 2.0, 49),
-      new THREE.Vector3(4, 2.0, 49),
-      new THREE.Vector3(0, 2.0, 41),
-    ];
-    const ctSpawnPos = new THREE.Vector3(1, 0, -40);
+    const cfg = this.map.spawnConfig;
+    const hiderSpawns = cfg.hiderSpawns;
+    const seekerPos = cfg.seekerPos;
 
-    // Shuffle hiding spots so every round bots hide in fresh Dust II corners!
+    // Shuffle hiding spots so every round bots hide in fresh corners!
     const availableSpots = [...this.map.hidingSpots].sort(() => Math.random() - 0.5);
     let spotIdx = 0;
 
@@ -256,12 +275,12 @@ class DustySeekersGame {
     this.player = new PlayerController(playerChar, this.map, this.camera, this.audio);
 
     if (this.selectedRole === 'seeker') {
-      this.player.reset(ctSpawnPos, 0);
+      this.player.reset(seekerPos, cfg.seekerYaw);
       this.player.frozen = true;
       this.player.coveringEyes = true;
       this.seekerEntity = this.player;
     } else {
-      this.player.reset(tSpawnPositions[0], Math.PI);
+      this.player.reset(hiderSpawns[0], cfg.hiderYaw);
       this.hiderEntities.push(this.player);
     }
 
@@ -279,7 +298,7 @@ class DustySeekersGame {
       });
       this.entityGroup.add(seekerChar.root);
       const seekerBot = new AIBot(seekerChar, this.map, 'seeker');
-      seekerBot.reset(ctSpawnPos, 0);
+      seekerBot.reset(seekerPos, cfg.seekerYaw);
       seekerBot.coveringEyes = true;
       this.bots.push(seekerBot);
       this.seekerEntity = seekerBot;
@@ -292,8 +311,8 @@ class DustySeekersGame {
       const botChar = new CartoonCharacter(this.materials, { role: 'hider', ...pal });
       this.entityGroup.add(botChar.root);
       const bot = new AIBot(botChar, this.map, 'hider');
-      const spawnPos = tSpawnPositions[(i + 1) % tSpawnPositions.length];
-      bot.reset(spawnPos, Math.PI);
+      const spawnPos = hiderSpawns[(i + 1) % hiderSpawns.length];
+      bot.reset(spawnPos, cfg.hiderYaw);
       bot.assignHidingSpot(availableSpots[spotIdx % availableSpots.length]);
       spotIdx++;
       this.bots.push(bot);
@@ -307,10 +326,11 @@ class DustySeekersGame {
       ? 'E / KLIK: TAG HIDER'
       : 'E: WHISTLE TAUNT (+50)';
 
+    const mapTitle = this.selectedMap === 'palace' ? 'Krakow Palace Office' : 'Dust II';
     this.ui.blindfoldOverlay.classList.toggle('hidden', this.selectedRole !== 'seeker');
     this._addToast(
       this.selectedRole === 'hider'
-        ? 'Lari cari tempat sembunyi di Dust II! (15s)'
+        ? `Lari cari tempat sembunyi di ${mapTitle}! (15s)`
         : 'Tunggu 15 saat... Hiders sedang bersembunyi!'
     );
   }
@@ -469,15 +489,15 @@ class DustySeekersGame {
         if (this.selectedRole === 'seeker') {
           this.player.frozen = false;
           this.player.coveringEyes = false;
-          this._addToast('🔥 SEEKING PHASE BERMULA! Cari semua Hider di Dust II!');
+          this._addToast('🔥 SEEKING PHASE BERMULA! Cari semua Hider!');
         } else {
           if (this.seekerEntity instanceof AIBot) {
             this.seekerEntity.path = this.seekerEntity._computePath(
               this.seekerEntity.position,
-              new THREE.Vector3(1.5, 0, 8)
+              this.map.spawnConfig.seekerOpeningTarget
             );
           }
-          this._addToast('🔎 Kapten Cari (AI Seeker) mula memburu dari CT Spawn! (Titik merah di radar)');
+          this._addToast('🔎 Kapten Cari (AI Seeker) mula memburu! (Titik merah di radar)');
         }
       }
     } else if (this.state === 'SEEKING_PHASE') {
@@ -541,7 +561,7 @@ class DustySeekersGame {
     this.ui.phaseBadge.classList.toggle('seeking', this.state === 'SEEKING_PHASE');
     this.ui.matchTimer.textContent = this._formatTime(this.phaseTimer);
     this.ui.hidersAlive.textContent = `${aliveHiders} / ${this.hiderEntities.length}`;
-    this.ui.zoneCallout.textContent = this.map.getZoneName(this.player.position.x, this.player.position.z);
+    this.ui.zoneCallout.textContent = this.map.getZoneName(this.player.position.x, this.player.position.z, this.player.position.y);
     this.ui.scoreChip.textContent = `${this.score} PTS`;
     this.ui.stanceBadge.textContent = this.player.getStanceLabel();
     this.ui.cameraBadge.textContent = this.player.cameraMode === 'third' ? '3RD PERSON (V)' : '1ST PERSON (V)';
@@ -556,7 +576,7 @@ class DustySeekersGame {
       this.ui.actionPrompt.classList.add('hidden');
     }
 
-    // Render CS:GO tactical Dust II radar
+    // Render CS:GO tactical radar
     this.minimap.render(dt, {
       player: this.player,
       playerRole: this.selectedRole,
@@ -566,14 +586,20 @@ class DustySeekersGame {
   }
 
   _updateMenuShowcase(dt) {
-    this.menuOrbitAngle += dt * 0.16;
-    const r = 34;
+    this.menuOrbitAngle += dt * 0.14;
+    const cfg = this.map.spawnConfig;
+    const c = cfg.menuOrbitCenter;
+    const r = cfg.menuOrbitRadius;
+    // For Krakow Palace, sweep gracefully across the iconic sunlit front courtyard facade!
+    const angle = this.selectedMap === 'palace'
+      ? Math.sin(this.menuOrbitAngle * 1.1) * 0.65
+      : this.menuOrbitAngle;
     this.camera.position.set(
-      Math.sin(this.menuOrbitAngle) * r + 4,
-      16 + Math.sin(this.menuOrbitAngle * 1.4) * 2.5,
-      Math.cos(this.menuOrbitAngle) * r - 12
+      Math.sin(angle) * r + c.x,
+      cfg.menuOrbitHeight + Math.sin(this.menuOrbitAngle * 1.4) * 1.8,
+      Math.cos(angle) * r + c.z
     );
-    this.camera.lookAt(4, 2.5, -14);
+    this.camera.lookAt(c.x, c.y, c.z);
 
     for (const ch of this.showcaseChars) {
       if (ch.emoteTimer <= 0.1) ch.triggerEmote();

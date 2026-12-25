@@ -11,16 +11,21 @@ export class Minimap {
     this.pings = []; // { x, z, ttl, maxTtl, color }
   }
 
+  setMap(map) {
+    this.map = map;
+    this.pings = [];
+  }
+
   addPing(x, z, color = '#ffb830', duration = 3.2) {
     this.pings.push({ x, z, ttl: duration, maxTtl: duration, color });
   }
 
   _worldToMap(x, z, size) {
-    // Map world bounds: X in [-48, 48], Z in [-56, 56]
+    const cfg = this.map.minimapConfig || { minX: -48, maxX: 48, minZ: -56, maxZ: 56 };
     const pad = 12;
     const usable = size - pad * 2;
-    const mx = pad + ((x + 48) / 96) * usable;
-    const my = pad + ((z + 56) / 112) * usable;
+    const mx = pad + ((x - cfg.minX) / (cfg.maxX - cfg.minX)) * usable;
+    const my = pad + ((z - cfg.minZ) / (cfg.maxZ - cfg.minZ)) * usable;
     return [mx, my];
   }
 
@@ -28,6 +33,9 @@ export class Minimap {
     const ctx = this.ctx;
     const w = this.canvas.width;
     const h = this.canvas.height;
+    const cfg = this.map.minimapConfig || {
+      groundMinX: -46, groundMaxX: 46, groundMinZ: -54, groundMaxZ: 54, labels: [],
+    };
 
     ctx.clearRect(0, 0, w, h);
 
@@ -40,19 +48,19 @@ export class Minimap {
     ctx.fillStyle = '#23282e';
     ctx.fillRect(0, 0, w, h);
 
-    // Draw Dust II playable sandstone ground footprint
-    const [gx1, gy1] = this._worldToMap(-46, -54, w);
-    const [gx2, gy2] = this._worldToMap(46, 54, w);
+    // Draw playable map ground footprint
+    const [gx1, gy1] = this._worldToMap(cfg.groundMinX, cfg.groundMinZ, w);
+    const [gx2, gy2] = this._worldToMap(cfg.groundMaxX, cfg.groundMaxZ, w);
     ctx.fillStyle = '#474239';
     ctx.fillRect(gx1, gy1, gx2 - gx1, gy2 - gy1);
 
-    // Draw elevated platforms & colliders cleanly
+    // Draw colliders cleanly (ground floor & upper platforms)
     for (const c of this.map.colliders) {
-      if (c.minY > 3.5) continue; // skip high roof slabs so tunnels stay readable
+      if (c.minY > 4.6) continue;
       const [x1, y1] = this._worldToMap(c.minX, c.minZ, w);
       const [x2, y2] = this._worldToMap(c.maxX, c.maxZ, w);
       if (c.tag === 'platform') {
-        ctx.fillStyle = '#63594a';
+        ctx.fillStyle = 'rgba(110, 100, 86, 0.55)';
       } else if (c.tag === 'crate' || c.tag === 'car') {
         ctx.fillStyle = '#9c7344';
       } else if (c.tag === 'door') {
@@ -63,22 +71,14 @@ export class Minimap {
       ctx.fillRect(x1, y1, Math.max(2, x2 - x1), Math.max(2, y2 - y1));
     }
 
-    // Iconic Dust II callout badges
-    const labels = [
-      { text: 'A', x: 31, z: -44, color: '#e65545', bold: true },
-      { text: 'B', x: -32, z: -38, color: '#e65545', bold: true },
-      { text: 'MID', x: 0, z: 4, color: 'rgba(244,232,209,0.55)', bold: false },
-      { text: 'LONG', x: 33, z: -4, color: 'rgba(244,232,209,0.55)', bold: false },
-      { text: 'TUN', x: -31, z: 4, color: 'rgba(244,232,209,0.55)', bold: false },
-      { text: 'T', x: 0, z: 46, color: '#f0b84c', bold: true },
-      { text: 'CT', x: 2, z: -40, color: '#61b3e8', bold: true },
-    ];
+    // Map-specific callout badges
+    const labels = cfg.labels || [];
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const l of labels) {
       const [lx, ly] = this._worldToMap(l.x, l.z, w);
       ctx.fillStyle = l.color;
-      ctx.font = l.bold ? '800 11px "Plus Jakarta Sans", sans-serif' : '700 8px "Plus Jakarta Sans", sans-serif';
+      ctx.font = l.bold ? '800 10px "Plus Jakarta Sans", sans-serif' : '700 8px "Plus Jakarta Sans", sans-serif';
       ctx.fillText(l.text, lx, ly);
     }
 

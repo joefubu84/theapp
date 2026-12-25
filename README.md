@@ -3,7 +3,9 @@
 3D browser-based Hide & Seek game built with **Three.js + Vite**, featuring an animated cel-shaded cartoon character with flexible human movement on a classic **CS:GO Dust II** inspired arena.
 
 ## Features
-- **Classic Dust II Inspired Cartoon Arena**: T Spawn, Suicide / Mid, X-Box, Mid Doors, Catwalk / Short A, Long Doors, Long Pit, Long Car, A Ramp, Bombsite A (Goose), CT Spawn, Upper & Lower B Tunnels, B Doors, vaultable B Window, B Car, and Bombsite B (Back Plat).
+- **Map Selector (2 Playable CS:GO Inspired Maps)**:
+  - **🏛️ Krakow Palace Office (2-Story, Semi-Realistic Stylized)**: Inspired by *CS:GO Map Experiment (Codewise, Krakow)* — golden-hour cobblestone courtyard, rounded corner turret, white box van, utility truck, roll-up garage door with hazard bollards, exterior construction scaffold ramp, red-brick tower & yellow tower cranes, 1F grand chandelier hallway, modern lounge (sofas + colorful beanbags), garage bay, 2F skylit open-plan attic office with Y-columns & dual-monitor desks, and front modern balcony!
+  - **🏜️ Dust II Desert (Cartoon Cel-Shaded)**: T Spawn, Suicide / Mid, X-Box, Mid Doors, Catwalk / Short A, Long Doors, Long Pit, Long Car, A Ramp, Bombsite A (Goose), CT Spawn, Upper & Lower B Tunnels, B Doors, vaultable B Window, B Car, and Bombsite B (Back Plat).
 - **Animated Cartoon Human Character**: Articulated multi-jointed rig with procedural breathing, walk/run/sprint gait, stealth crouch, jump & squash-stretch landing, **360° parkour dive roll**, **auto-vault crate mantling**, **corner peek lean**, blinking eyes, dizzy caught stars, and dance emote.
 - **Play as Hider or Seeker vs AI Bots**: Waypoint pathfinding, real line-of-sight raycasting, footstep/whistle hearing, heartbeat proximity tension, CS:GO-style circular radar minimap, and procedural Web Audio SFX.
 - **Dual Camera**: Switch seamlessly between **3rd-Person** and **1st-Person** (`V`).

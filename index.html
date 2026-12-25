@@ -22,7 +22,7 @@
         <div class="blindfold-card">
           <span class="blindfold-tag">SEEKER COUNTDOWN</span>
           <div id="blindfold-timer" class="blindfold-count">15</div>
-          <p class="blindfold-msg">Tutup mata dulu bro! Hiders tengah lari sembunyi di Dust II...</p>
+          <p class="blindfold-msg">Tutup mata dulu bro! Hiders tengah lari sembunyi dalam peta...</p>
         </div>
       </div>
 
@@ -95,11 +95,24 @@
       <!-- MAIN MENU OVERLAY (Floating cleanly over live animated 3D Dust II scene) -->
       <main id="menu-overlay" class="overlay-panel">
         <div class="menu-card">
-          <div class="menu-eyebrow">CS:GO DUST II INSPIRED • 3D CARTOON ARENA</div>
+          <div class="menu-eyebrow">CS:GO INSPIRED • 3D HIDE &amp; SEEK ARENA</div>
           <h1 class="menu-title">DUSTY SEEKERS</h1>
           <p class="menu-subtitle">
-            Main sorok-sorok 3D dengan karakter kartun fleksibel — lari, crouch belakang crate, parkour vault, dive roll & peek di map klasik Dust II!
+            Main sorok-sorok 3D dengan karakter kartun fleksibel — lari, crouch, auto-vault crate, 360° dive roll &amp; peek di map pilihan bro!
           </p>
+
+          <div class="map-selector" role="radiogroup" aria-label="Pilih peta">
+            <button id="select-map-palace" class="map-option active" data-map="palace">
+              <span class="map-tag">BARU • 2 TINGKAT</span>
+              <span class="map-name">🏛️ Krakow Palace Office</span>
+              <span class="map-desc">Istana Eropah, halaman van, lounge, pejabat 2F &amp; balkoni</span>
+            </button>
+            <button id="select-map-dust2" class="map-option" data-map="dust2">
+              <span class="map-tag">KLASIK • KARTUN</span>
+              <span class="map-name">🏜️ Dust II Desert</span>
+              <span class="map-desc">Long A, Mid Doors, Catwalk, B Tunnels, Bombsite A &amp; B</span>
+            </button>
+          </div>
 
           <div class="role-selector" role="radiogroup" aria-label="Pilih peranan">
             <button id="select-hider" class="role-option active" data-role="hider">
@@ -110,7 +123,7 @@
             <button id="select-seeker" class="role-option" data-role="seeker">
               <span class="role-icon">🔎</span>
               <span class="role-name">Jadi SEEKER</span>
-              <span class="role-desc">Cari & tangkap semua Hider di Dust II</span>
+              <span class="role-desc">Cari &amp; tangkap semua Hider dalam peta</span>
             </button>
           </div>
 
