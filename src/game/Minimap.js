@@ -101,18 +101,26 @@ export class Minimap {
       ctx.globalAlpha = 1;
     }
 
-    // Draw Bots based on Player's role (fair Hide & Seek visibility!)
+    // Draw Bots based on Player's role
     for (const bot of bots) {
       const [bx, by] = this._worldToMap(bot.position.x, bot.position.z, w);
       if (bot.role === 'seeker') {
-        // Hider player only sees Seeker on radar if very close or alerted!
         const dist = player.position.distanceTo(bot.position);
-        if (dist < 18) {
-          ctx.fillStyle = '#ff4438';
-          ctx.beginPath();
-          ctx.arc(bx, by, 4.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
+        const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.008);
+        // Always show pulsing red Seeker blip on radar so Hiders can track & dodge strategically!
+        ctx.strokeStyle = 'rgba(255, 68, 56, 0.75)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(bx, by, 5.5 + pulse * 4.5, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = dist < 24 ? '#ff2d20' : '#ff5a4f';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(bx, by, 4.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
       } else {
         // Fellow Hiders are visible if player is Hider, OR if the bot is already caught
         if (playerRole === 'hider' || bot.caught) {

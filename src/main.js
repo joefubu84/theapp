@@ -469,8 +469,16 @@ class DustySeekersGame {
         if (this.selectedRole === 'seeker') {
           this.player.frozen = false;
           this.player.coveringEyes = false;
+          this._addToast('🔥 SEEKING PHASE BERMULA! Cari semua Hider di Dust II!');
+        } else {
+          if (this.seekerEntity instanceof AIBot) {
+            this.seekerEntity.path = this.seekerEntity._computePath(
+              this.seekerEntity.position,
+              new THREE.Vector3(1.5, 0, 8)
+            );
+          }
+          this._addToast('🔎 Kapten Cari (AI Seeker) mula memburu dari CT Spawn! (Titik merah di radar)');
         }
-        this._addToast('🔥 SEEKING PHASE BERMULA! Ready or not, here I come!');
       }
     } else if (this.state === 'SEEKING_PHASE') {
       this.elapsedSeekTime += dt;

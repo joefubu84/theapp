@@ -200,14 +200,14 @@ export class AIBot {
 
       this._integratePhysics(dt);
 
-      // Auto-vault if blocked by a crate while trying to move!
-      if (speed > 0.5 && this.grounded && !this.crouching) {
+      // Auto-vault or reroute cleanly if blocked while moving!
+      if ((Math.abs(desiredVelX) > 0.5 || Math.abs(desiredVelZ) > 0.5) && this.grounded && !this.crouching) {
         this.stuckTimer += dt;
-        if (this.stuckTimer > 0.35) {
+        if (this.stuckTimer > 0.45) {
           const moved = this.position.distanceTo(this.lastCheckPos);
           this.lastCheckPos.copy(this.position);
           this.stuckTimer = 0;
-          if (moved < 0.25 && (Math.abs(desiredVelX) > 0.5 || Math.abs(desiredVelZ) > 0.5)) {
+          if (moved < 0.35) {
             const fwd = new THREE.Vector3(Math.sin(this.facingYaw), 0, Math.cos(this.facingYaw));
             const vault = this.map.findVaultTarget(this.position, fwd);
             if (vault) {
@@ -216,9 +216,10 @@ export class AIBot {
               this.vaultStart.copy(this.position);
               this.vaultEnd.copy(vault.targetPos);
             } else {
-              // Nudge sideways to slide cleanly around doorway corner
-              this.velocity.x += (Math.random() - 0.5) * 6;
-              this.velocity.z += (Math.random() - 0.5) * 6;
+              // Drop blocked segment & immediately pick a fresh reachable patrol node
+              this.path = [];
+              this.velocity.x += (Math.random() - 0.5) * 7;
+              this.velocity.z += (Math.random() - 0.5) * 7;
             }
           }
         }
@@ -392,11 +393,22 @@ export class AIBot {
       return steer;
     }
 
-    // PATROL Dust II landmarks & check iconic hiding spots!
+    // PATROL Dust II landmarks & actively hunt across the map!
     this.alerted = false;
     if (this.path.length === 0) {
-      // 65% chance to check a real Dust II hiding spot, 35% chance to patrol a landmark waypoint
-      if (Math.random() < 0.65) {
+      const aliveHiders = context.hiders.filter((h) => !h.caught);
+      const roll = Math.random();
+      if (aliveHiders.length > 0 && roll < 0.45) {
+        // Smart hunter hunch: patrol the general Dust II landmark nearest an uncaught hider!
+        const chosen = aliveHiders[Math.floor(Math.random() * aliveHiders.length)];
+        let bestWp = this.map.waypoints[0];
+        let bestD = Infinity;
+        for (const wp of this.map.waypoints) {
+          const d = wp.pos.distanceToSquared(chosen.position);
+          if (d < bestD) { bestD = d; bestWp = wp; }
+        }
+        this.path = this._computePath(this.position, bestWp.pos);
+      } else if (roll < 0.8) {
         const spot = this.map.hidingSpots[Math.floor(Math.random() * this.map.hidingSpots.length)];
         this.path = this._computePath(this.position, spot.pos);
       } else {
@@ -405,7 +417,7 @@ export class AIBot {
       }
     }
 
-    return this._followPath(7.3);
+    return this._followPath(7.6);
   }
 
   _followPath(speed) {

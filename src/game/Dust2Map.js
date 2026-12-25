@@ -693,26 +693,34 @@ export class Dust2Map {
       { name: 'T Spawn East Barrels', pos: new THREE.Vector3(21.5, 2.0, 50.5), facing: Math.PI },
     ];
 
-    // Connected Dust II Waypoint Graph for intelligent AI patrol & escape routing
+    // Connected, obstacle-free Dust II Waypoint Graph for intelligent AI patrol & escape routing
     this.waypoints = [
-      /* 0  */ { id: 0,  pos: new THREE.Vector3(0, 2.0, 44),    links: [1, 2, 3] },          // T Spawn Center
-      /* 1  */ { id: 1,  pos: new THREE.Vector3(-30, 0.0, 26),  links: [0, 11] },            // Outside B Tunnels
-      /* 2  */ { id: 2,  pos: new THREE.Vector3(0, 0.0, 26),    links: [0, 4] },             // Suicide / Top Mid
-      /* 3  */ { id: 3,  pos: new THREE.Vector3(30, 0.0, 29),   links: [0, 7] },             // Outside Long A
-      /* 4  */ { id: 4,  pos: new THREE.Vector3(0, 0.0, 8),     links: [2, 5, 6, 12] },      // Mid / Palm
-      /* 5  */ { id: 5,  pos: new THREE.Vector3(0, 0.0, -16),   links: [4, 15] },            // Mid Doors
-      /* 6  */ { id: 6,  pos: new THREE.Vector3(13, 3.0, -6),   links: [4, 10] },            // Catwalk / Short A
-      /* 7  */ { id: 7,  pos: new THREE.Vector3(30, 0.0, 14),   links: [3, 8] },             // Long Doors
-      /* 8  */ { id: 8,  pos: new THREE.Vector3(30, 0.0, -8),   links: [7, 9] },             // Long A Corner
-      /* 9  */ { id: 9,  pos: new THREE.Vector3(30, 3.0, -38),  links: [8, 10] },            // A Site Ramp Top
-      /* 10 */ { id: 10, pos: new THREE.Vector3(22, 3.0, -38),  links: [6, 9, 16] },         // Bombsite A
-      /* 11 */ { id: 11, pos: new THREE.Vector3(-31, 0.0, 10),  links: [1, 12, 13] },        // Upper B Tunnels South
-      /* 12 */ { id: 12, pos: new THREE.Vector3(-19, 0.0, 2),   links: [4, 11] },            // Lower B Tunnels
-      /* 13 */ { id: 13, pos: new THREE.Vector3(-31, 0.0, -16), links: [11, 14] },           // B Tunnels Exit
-      /* 14 */ { id: 14, pos: new THREE.Vector3(-25, 0.0, -26), links: [13, 15, 17] },       // Bombsite B Center
-      /* 15 */ { id: 15, pos: new THREE.Vector3(-6, 0.0, -26),  links: [5, 14, 16] },        // CT Mid / B Doors
-      /* 16 */ { id: 16, pos: new THREE.Vector3(4, 0.0, -39),   links: [15, 10, 8] },        // CT Spawn
-      /* 17 */ { id: 17, pos: new THREE.Vector3(-35, 1.4, -42), links: [14] },               // B Back Platform
+      /* 0  */ { id: 0,  pos: new THREE.Vector3(0, 2.0, 44),     links: [1, 2, 3] },          // T Spawn Center
+      /* 1  */ { id: 1,  pos: new THREE.Vector3(-30, 2.0, 40),   links: [0, 4] },             // T Spawn West Ramp Top
+      /* 2  */ { id: 2,  pos: new THREE.Vector3(0, 2.0, 39),     links: [0, 5] },             // T Spawn Mid Ramp Top
+      /* 3  */ { id: 3,  pos: new THREE.Vector3(30, 2.0, 40),    links: [0, 6] },             // T Spawn East Ramp Top
+      /* 4  */ { id: 4,  pos: new THREE.Vector3(-30, 0.0, 26),   links: [1, 14] },            // Outside B Tunnels
+      /* 5  */ { id: 5,  pos: new THREE.Vector3(0, 0.0, 26),     links: [2, 7, 8] },          // Suicide / Top Mid
+      /* 6  */ { id: 6,  pos: new THREE.Vector3(30, 0.0, 29),    links: [3, 10] },            // Outside Long A
+      /* 7  */ { id: 7,  pos: new THREE.Vector3(13, 0.0, 17),    links: [5, 8, 9] },          // Bottom of Catwalk Stairs
+      /* 8  */ { id: 8,  pos: new THREE.Vector3(1.5, 0.0, 8),    links: [5, 7, 15, 19] },     // Mid Center (clear of X-Box)
+      /* 9  */ { id: 9,  pos: new THREE.Vector3(13, 3.0, 2),     links: [7, 13] },            // Top of Catwalk Stairs
+      /* 10 */ { id: 10, pos: new THREE.Vector3(30, 0.0, 20),    links: [6, 11] },            // Long Doors House
+      /* 11 */ { id: 11, pos: new THREE.Vector3(30, 0.0, 6),     links: [10, 12] },           // Long A / Near Pit
+      /* 12 */ { id: 12, pos: new THREE.Vector3(28, 0.0, -16),   links: [11, 20, 21] },       // Bottom of A Ramp / Long Corner
+      /* 13 */ { id: 13, pos: new THREE.Vector3(13, 3.0, -28),   links: [9, 22] },            // Catwalk / Short A Bridge
+      /* 14 */ { id: 14, pos: new THREE.Vector3(-31, 0.0, 10),   links: [4, 15, 16] },        // Upper B Tunnels South
+      /* 15 */ { id: 15, pos: new THREE.Vector3(-19, 0.0, 2),    links: [8, 14] },            // Lower B Tunnels
+      /* 16 */ { id: 16, pos: new THREE.Vector3(-31, 0.0, -16),  links: [14, 17] },           // B Tunnels Exit
+      /* 17 */ { id: 17, pos: new THREE.Vector3(-25, 0.0, -26),  links: [16, 18, 24] },       // Bombsite B Center
+      /* 18 */ { id: 18, pos: new THREE.Vector3(-6, 0.0, -26),   links: [17, 19, 20, 23] },   // CT Mid / Outside B Doors
+      /* 19 */ { id: 19, pos: new THREE.Vector3(0, 0.0, -16),    links: [8, 18] },            // Mid Doors
+      /* 20 */ { id: 20, pos: new THREE.Vector3(15, 0.0, -25),   links: [12, 18, 23] },       // Under Catwalk Bridge (CT -> A Ramp)
+      /* 21 */ { id: 21, pos: new THREE.Vector3(30, 3.0, -37),   links: [12, 22] },           // Top of A Ramp (Bombsite A)
+      /* 22 */ { id: 22, pos: new THREE.Vector3(20, 3.0, -37),   links: [13, 21] },           // Bombsite A West / Short A
+      /* 23 */ { id: 23, pos: new THREE.Vector3(3, 0.0, -38),    links: [18, 20] },           // CT Spawn (Seeker Spawn)
+      /* 24 */ { id: 24, pos: new THREE.Vector3(-25, 0.0, -44),  links: [17, 25] },           // B Back Plat Ramp Bottom
+      /* 25 */ { id: 25, pos: new THREE.Vector3(-34, 1.4, -44),  links: [24] },               // B Back Platform Top
     ];
   }
 
