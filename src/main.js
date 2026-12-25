@@ -29,9 +29,13 @@ class DustySeekersGame {
     this.canvas = document.getElementById('game-canvas');
     this.audio = new AudioManager();
 
-    // Renderer with crisp sRGB & soft shadows
-    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // Renderer with crisp sRGB & soft shadows (capped DPR on mobile for silky 60 FPS!)
+    const isCoarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    this.isTouchDevice = ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || isCoarsePointer;
+    this.touchMode = this.isTouchDevice || window.innerWidth <= 900;
+
+    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !this.isTouchDevice || window.devicePixelRatio <= 2 });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isTouchDevice ? 1.5 : 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -77,13 +81,32 @@ class DustySeekersGame {
     this.menuOrbitAngle = 0.35;
 
     this._cacheUI();
+    this._applyTouchModeClass();
     this._bindUI();
+    this._bindTouchControls();
     this._loadMap(this.selectedMap);
+    this._onResize();
 
     window.addEventListener('resize', () => this._onResize());
+    window.addEventListener('orientationchange', () => setTimeout(() => this._onResize(), 120));
+
+    // Automatically activate touch UI if user touches the screen on a hybrid laptop/tablet!
+    window.addEventListener('touchstart', () => {
+      if (!this.touchMode) {
+        this.touchMode = true;
+        this._applyTouchModeClass();
+      }
+    }, { passive: true, once: true });
 
     this.clock = new THREE.Clock();
     this._loop();
+  }
+
+  _applyTouchModeClass() {
+    document.body.classList.toggle('touch-mode', this.touchMode);
+    if (this.ui && this.ui.btnTouchToggle) {
+      this.ui.btnTouchToggle.classList.toggle('active-toggle', this.touchMode);
+    }
   }
 
   _loadMap(mapId) {
@@ -136,6 +159,19 @@ class DustySeekersGame {
       statCaught: document.getElementById('stat-caught'),
       statScore: document.getElementById('stat-score'),
       btnMute: document.getElementById('btn-mute'),
+      btnTouchToggle: document.getElementById('btn-touch-toggle'),
+      touchControls: document.getElementById('touch-controls'),
+      joyZone: document.getElementById('touch-joystick-zone'),
+      joyBase: document.getElementById('joy-base'),
+      joyKnob: document.getElementById('joy-knob'),
+      tbtnJump: document.getElementById('tbtn-jump'),
+      tbtnRoll: document.getElementById('tbtn-roll'),
+      tbtnAction: document.getElementById('tbtn-action'),
+      tbtnKi: document.getElementById('tbtn-ki'),
+      tbtnCrouch: document.getElementById('tbtn-crouch'),
+      tbtnSmoke: document.getElementById('tbtn-smoke'),
+      tbtnProp: document.getElementById('tbtn-prop'),
+      tbtnCam: document.getElementById('tbtn-cam'),
     };
   }
 
@@ -223,6 +259,14 @@ class DustySeekersGame {
       this.ui.btnMute.textContent = muted ? '🔇' : '🔊';
     });
 
+    this.ui.btnTouchToggle.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.touchModeManual = true;
+      this.touchMode = !this.touchMode;
+      this._applyTouchModeClass();
+      this._addToast(this.touchMode ? '📱 Touch Controls: ON' : '⌨️ Touch Controls: OFF');
+    });
+
     this.ui.cameraBadge.style.pointerEvents = 'auto';
     this.ui.cameraBadge.style.cursor = 'pointer';
     this.ui.cameraBadge.addEventListener('click', (e) => {
@@ -239,14 +283,149 @@ class DustySeekersGame {
       this._handlePropMorph();
     });
 
-    // Click canvas during match to engage Pointer Lock smoothly
+    // Click canvas during match to engage Pointer Lock smoothly (desktop mouse only!)
     this.canvas.addEventListener('click', () => {
+      if (this.touchMode) return;
       if (this.state === 'HIDING_PHASE' || this.state === 'SEEKING_PHASE') {
         if (!document.pointerLockElement && this.canvas.requestPointerLock) {
           this.canvas.requestPointerLock().catch?.(() => {});
         }
       }
     });
+  }
+
+  /**
+   * Multi-touch Virtual Analog Joystick + Touch-Drag Camera Look + Zero-Delay Mobile Action Pad
+   */
+  _bindTouchControls() {
+    const joyZone = this.ui.joyZone;
+    const joyBase = this.ui.joyBase;
+    const joyKnob = this.ui.joyKnob;
+    if (!joyZone || !joyBase || !joyKnob) return;
+
+    let joyPointerId = null;
+    let joyOriginX = 0;
+    let joyOriginY = 0;
+    const maxRadius = 42;
+
+    const resetJoy = () => {
+      joyPointerId = null;
+      joyKnob.style.transform = 'translate(-50%, -50%)';
+      joyBase.classList.remove('active', 'sprinting');
+      if (this.player) this.player.setTouchMove(0, 0, false);
+    };
+
+    const updateJoy = (clientX, clientY) => {
+      const dx = clientX - joyOriginX;
+      const dy = clientY - joyOriginY;
+      const dist = Math.hypot(dx, dy);
+      const clamped = Math.min(dist, maxRadius);
+      const angle = Math.atan2(dy, dx);
+      const kx = Math.cos(angle) * clamped;
+      const ky = Math.sin(angle) * clamped;
+
+      joyKnob.style.transform = `translate(calc(-50% + ${kx.toFixed(1)}px), calc(-50% + ${ky.toFixed(1)}px))`;
+
+      const normMag = clamped / maxRadius;
+      if (normMag < 0.14) {
+        joyBase.classList.remove('sprinting');
+        if (this.player) this.player.setTouchMove(0, 0, false);
+        return;
+      }
+      const nx = kx / maxRadius;
+      const ny = -ky / maxRadius; // Up on screen = +forward!
+      const isSprint = normMag >= 0.78;
+      joyBase.classList.toggle('sprinting', isSprint);
+      if (this.player) this.player.setTouchMove(nx, ny, isSprint);
+    };
+
+    joyZone.addEventListener('pointerdown', (e) => {
+      if (joyPointerId !== null) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.audio.unlock();
+      joyPointerId = e.pointerId;
+      joyZone.setPointerCapture?.(e.pointerId);
+
+      // Center origin on the joystick base center so taps near edges work predictably!
+      const rect = joyBase.getBoundingClientRect();
+      joyOriginX = rect.left + rect.width / 2;
+      joyOriginY = rect.top + rect.height / 2;
+      joyBase.classList.add('active');
+      updateJoy(e.clientX, e.clientY);
+    });
+
+    joyZone.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== joyPointerId) return;
+      e.preventDefault();
+      updateJoy(e.clientX, e.clientY);
+    });
+
+    const endJoy = (e) => {
+      if (e.pointerId !== joyPointerId) return;
+      e.preventDefault();
+      resetJoy();
+    };
+    joyZone.addEventListener('pointerup', endJoy);
+    joyZone.addEventListener('pointercancel', endJoy);
+
+    // Multi-touch right-side Camera Look drag on the 3D canvas!
+    let lookPointerId = null;
+    let lastLookX = 0;
+    let lastLookY = 0;
+
+    this.canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && !this.touchMode) return;
+      if (this.state !== 'HIDING_PHASE' && this.state !== 'SEEKING_PHASE') return;
+      if (lookPointerId !== null) return;
+      this.audio.unlock();
+      lookPointerId = e.pointerId;
+      lastLookX = e.clientX;
+      lastLookY = e.clientY;
+      this.canvas.setPointerCapture?.(e.pointerId);
+    });
+
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== lookPointerId) return;
+      if (!this.player) return;
+      const dx = e.clientX - lastLookX;
+      const dy = e.clientY - lastLookY;
+      lastLookX = e.clientX;
+      lastLookY = e.clientY;
+      this.player.addLookDelta(dx, dy, 0.0052);
+    });
+
+    const endLook = (e) => {
+      if (e.pointerId !== lookPointerId) return;
+      lookPointerId = null;
+    };
+    this.canvas.addEventListener('pointerup', endLook);
+    this.canvas.addEventListener('pointercancel', endLook);
+
+    // Zero-delay tactile action buttons
+    const bindBtn = (el, fn) => {
+      if (!el) return;
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.audio.unlock();
+        el.classList.add('pressed');
+        fn();
+      });
+      const release = () => el.classList.remove('pressed');
+      el.addEventListener('pointerup', release);
+      el.addEventListener('pointercancel', release);
+      el.addEventListener('pointerleave', release);
+    };
+
+    bindBtn(this.ui.tbtnJump, () => this.player && this.player.triggerJump());
+    bindBtn(this.ui.tbtnRoll, () => this.player && this.player.triggerRoll());
+    bindBtn(this.ui.tbtnAction, () => this._handlePlayerAction());
+    bindBtn(this.ui.tbtnKi, () => this.player && this.player.triggerKiPowerUp());
+    bindBtn(this.ui.tbtnCrouch, () => this.player && this.player.toggleCrouch());
+    bindBtn(this.ui.tbtnSmoke, () => this._handleSmokeBomb());
+    bindBtn(this.ui.tbtnProp, () => this._handlePropMorph());
+    bindBtn(this.ui.tbtnCam, () => this.player && this.player.toggleCamera());
   }
 
   _clearEntities() {
@@ -576,9 +755,27 @@ class DustySeekersGame {
   }
 
   _onResize() {
-    this.camera.aspect = window.innerWidth / window.innerHeight;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const aspect = w / Math.max(1, h);
+    this.camera.aspect = aspect;
+
+    // Widen vertical FOV slightly on portrait phones so character & Cyberpunk skyline fit comfortably!
+    this.portraitFovOffset = aspect < 0.72 ? 14 : (aspect < 1.0 ? 8 : 0);
+    if (this.player) {
+      this.player.baseFovOffset = this.portraitFovOffset;
+    } else {
+      this.camera.fov = 68 + this.portraitFovOffset;
+    }
     this.camera.updateProjectionMatrix();
-    this.renderer.setSize(window.innerWidth, window.innerHeight);
+
+    const isCompact = w <= 900 || this.isTouchDevice;
+    if (!this.touchModeManual) {
+      this.touchMode = isCompact;
+      this._applyTouchModeClass();
+    }
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCompact ? 1.5 : 2));
+    this.renderer.setSize(w, h);
   }
 
   _updateMatch(dt) {
@@ -686,7 +883,31 @@ class DustySeekersGame {
     this.ui.stanceBadge.textContent = this.player.getStanceLabel();
     this.ui.cameraBadge.textContent = this.player.cameraMode === 'third' ? '3RD PERSON (V)' : '1ST PERSON (V)';
     this.ui.staminaFill.style.width = `${Math.round(this.player.stamina)}%`;
-    this.ui.lockHint.classList.toggle('locked', this.player.pointerLocked);
+    // Sync responsive portrait FOV & touch button states
+    this.player.baseFovOffset = this.portraitFovOffset || 0;
+    this.ui.lockHint.classList.toggle('locked', this.player.pointerLocked || this.touchMode);
+
+    if (this.ui.tbtnAction) {
+      this.ui.tbtnAction.innerHTML = this.selectedRole === 'seeker'
+        ? '⚡<span>TAG</span>'
+        : '📣<span>TAUNT</span>';
+      this.ui.tbtnAction.classList.toggle('tbtn-tag-ready', this.selectedRole === 'seeker' && !this.ui.actionPrompt.classList.contains('hidden'));
+    }
+    if (this.ui.tbtnCrouch) {
+      this.ui.tbtnCrouch.classList.toggle('tbtn-active', this.player.crouching);
+    }
+    if (this.ui.tbtnSmoke) {
+      this.ui.tbtnSmoke.classList.toggle('hidden', this.selectedRole !== 'hider');
+      this.ui.tbtnSmoke.classList.toggle('tbtn-cooldown', this.smokeCooldown > 0);
+      this.ui.tbtnSmoke.innerHTML = this.smokeCooldown > 0
+        ? `💨<span>${Math.ceil(this.smokeCooldown)}s</span>`
+        : '💨<span>SMOKE</span>';
+    }
+    if (this.ui.tbtnProp) {
+      const showProp = this.selectedRole === 'hider' && this.selectedMode === 'prophunt';
+      this.ui.tbtnProp.classList.toggle('hidden', !showProp);
+      this.ui.tbtnProp.classList.toggle('tbtn-active', !!this.player.character.propDisguise);
+    }
 
     // Update Smoke Bomb & Prop Morph HUD chips
     if (this.selectedRole === 'hider') {

@@ -1,0 +1,17 @@
+{
+  "name": "Dusty Seekers — 3D Anime Hide & Seek",
+  "short_name": "Dusty Seekers",
+  "description": "3D Shonen Anime Hide & Seek + Prop Hunt in Cyberpunk 2099 arenas for Desktop, Android & iOS.",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#0a0f2c",
+  "theme_color": "#0a0f2c",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='42' fill='%230a0f2c'/%3E%3Ccircle cx='96' cy='96' r='74' fill='%23ff7a1a' stroke='%2300f0ff' stroke-width='10'/%3E%3Ctext x='96' y='124' text-anchor='middle' font-size='96' font-family='sans-serif' font-weight='bold' fill='%23fffaf0'%3ED%3C/text%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    }
+  ]
+}

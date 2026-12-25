@@ -63,6 +63,12 @@ export class PlayerController {
     this.currentCamPos = new THREE.Vector3();
     this.camInitialized = false;
     this.shakeTrauma = 0;
+    this.baseFovOffset = 0;
+
+    // Multi-touch mobile joystick input (-1..1)
+    this.touchMoveX = 0;
+    this.touchMoveY = 0;
+    this.touchSprint = false;
 
     // Anime Action VFX cadence timers
     this.sprintStreakTimer = 0;
@@ -87,6 +93,37 @@ export class PlayerController {
 
   addCameraShake(amount) {
     this.shakeTrauma = Math.min(1.0, this.shakeTrauma + amount);
+  }
+
+  setTouchMove(nx, ny, sprinting = false) {
+    this.touchMoveX = THREE.MathUtils.clamp(nx, -1, 1);
+    this.touchMoveY = THREE.MathUtils.clamp(ny, -1, 1);
+    this.touchSprint = !!sprinting;
+  }
+
+  addLookDelta(dx, dy, sens = 0.0046) {
+    if (Math.abs(dx) > 220 || Math.abs(dy) > 220) return;
+    this.yaw -= dx * sens;
+    this.pitch = THREE.MathUtils.clamp(this.pitch - dy * sens, -1.15, 0.95);
+  }
+
+  triggerJump() {
+    if (!this.frozen && !this.caught) this._tryJumpOrVault();
+  }
+
+  triggerRoll() {
+    if (!this.frozen && !this.caught) this._tryDiveRoll();
+  }
+
+  triggerKiPowerUp() {
+    if (this.frozen || this.caught) return;
+    this.character.triggerEmote();
+    if (this.audio && this.audio.playPowerUp) this.audio.playPowerUp();
+    if (this.vfx) {
+      this.vfx.spawnJumpShockwave(this.position, this.character.auraColor);
+      this.vfx.spawnKiChargeSparks(this.position, this.character.auraColor);
+    }
+    this.addCameraShake(0.24);
   }
 
   toggleCamera() {
@@ -117,13 +154,7 @@ export class PlayerController {
         this.toggleCrouch();
       }
       if ((code === 'KeyF' || key === 'f') && !this.frozen && !this.caught) {
-        this.character.triggerEmote();
-        if (this.audio && this.audio.playPowerUp) this.audio.playPowerUp();
-        if (this.vfx) {
-          this.vfx.spawnJumpShockwave(this.position, this.character.auraColor);
-          this.vfx.spawnKiChargeSparks(this.position, this.character.auraColor);
-        }
-        this.addCameraShake(0.24);
+        this.triggerKiPowerUp();
       }
       if ((code === 'Space' || key === ' ') && !this.frozen && !this.caught) {
         this._tryJumpOrVault();
@@ -208,6 +239,9 @@ export class PlayerController {
     this.frozen = false;
     this.coveringEyes = false;
     this.camInitialized = false;
+    this.touchMoveX = 0;
+    this.touchMoveY = 0;
+    this.touchSprint = false;
     this.character.root.position.copy(this.position);
     this.character.root.rotation.y = this.facingYaw;
   }
@@ -219,7 +253,7 @@ export class PlayerController {
   _tryJumpOrVault() {
     if (this.rolling || this.vaulting) return;
 
-    // 1. Check if there's a Dust II crate or ledge right ahead to smoothly vault/mantle!
+    // 1. Check if there's a crate or ledge right ahead to smoothly vault/mantle!
     const fwd = new THREE.Vector3(Math.sin(this.facingYaw), 0, Math.cos(this.facingYaw));
     const vault = this.map.findVaultTarget(this.position, fwd);
     if (vault) {
@@ -274,6 +308,10 @@ export class PlayerController {
     if (this.keys['KeyD']) r += 1;
     if (this.keys['KeyA']) r -= 1;
 
+    // Blend analog multi-touch virtual joystick seamlessly!
+    f += this.touchMoveY;
+    r += this.touchMoveX;
+
     // Camera-relative horizontal basis (note: forward is (sin(yaw), 0, cos(yaw)))
     const sinY = Math.sin(this.yaw);
     const cosY = Math.cos(this.yaw);
@@ -283,7 +321,9 @@ export class PlayerController {
     const rightZ = sinY;
 
     const dir = new THREE.Vector3(fwdX * f + rightX * r, 0, fwdZ * f + rightZ * r);
-    if (dir.lengthSq() > 1e-4) dir.normalize();
+    const len = dir.length();
+    if (len > 1.0) dir.divideScalar(len);
+    else if (len < 0.01) dir.set(0, 0, 0);
     return dir;
   }
 
@@ -368,7 +408,7 @@ export class PlayerController {
       this.crouching = wantCrouch;
       this.height = this.crouching ? this.crouchHeight : this.standHeight;
 
-      const wantSprint = (this.keys['ShiftLeft'] || this.keys['ShiftRight']) && moving && !this.crouching && this.stamina > 2;
+      const wantSprint = ((this.keys['ShiftLeft'] || this.keys['ShiftRight']) || this.touchSprint) && moving && !this.crouching && this.stamina > 2;
       this.sprinting = wantSprint;
 
       if (this.sprinting) {
@@ -498,8 +538,8 @@ export class PlayerController {
   }
 
   _updateCamera(dt) {
-    // Dynamic FOV boost when sprinting or dive rolling for exhilarating speed feel!
-    const targetFov = this.rolling ? 78 : (this.sprinting ? 75 : 68);
+    // Dynamic FOV boost when sprinting or dive rolling + portrait screen width compensation!
+    const targetFov = (this.rolling ? 78 : (this.sprinting ? 75 : 68)) + this.baseFovOffset;
     if (Math.abs(this.camera.fov - targetFov) > 0.05) {
       this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, targetFov, 1 - Math.exp(-9 * dt));
       this.camera.updateProjectionMatrix();

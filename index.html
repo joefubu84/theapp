@@ -2,7 +2,12 @@
 <html lang="ms">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#0a0f2c" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="./manifest.json" />
     <meta name="description" content="Dusty Seekers — 3D Shonen Anime Hide & Seek in Cyberpunk 2099 arenas with Naruto sprint, jump shockwaves, Ki power-ups, Prop Hunt, and AI bots." />
     <title>Dusty Seekers — 3D Anime Hide & Seek (Cyberpunk 2099)</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ff7a1a' stroke='%23161b26' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='32' font-family='sans-serif' font-weight='bold' fill='%23fffaf0'%3ED%3C/text%3E%3C/svg%3E" />
@@ -48,6 +53,7 @@
         <div class="hud-top-right">
           <div id="role-chip" class="role-chip">HIDER</div>
           <div id="score-chip" class="score-chip">0 PTS</div>
+          <button id="btn-touch-toggle" class="icon-btn" title="Toggle Touch Controls">📱</button>
           <button id="btn-mute" class="icon-btn" title="Mute / Unmute Audio">🔊</button>
           <button id="btn-menu" class="icon-btn" title="Menu Utama">☰</button>
         </div>
@@ -80,7 +86,7 @@
           </div>
         </div>
 
-        <!-- Bottom-Right: Compact Controls Guide -->
+        <!-- Bottom-Right: Compact Controls Guide (Desktop) -->
         <div id="controls-bar" class="controls-bar">
           <span><kbd>WASD</kbd> Gerak</span>
           <span><kbd>SHIFT</kbd> Ninja Sprint</span>
@@ -94,8 +100,35 @@
           <span><kbd>V</kbd> Cam</span>
         </div>
 
-        <!-- Pointer Lock Hint Banner -->
+        <!-- Pointer Lock Hint Banner (Desktop) -->
         <div id="lock-hint" class="lock-hint">Klik skrin untuk kawal kamera dengan tetikus (ESC untuk lepas)</div>
+
+        <!-- MULTI-TOUCH MOBILE / TABLET CONTROLS (Auto-enabled on touch devices) -->
+        <div id="touch-controls" class="touch-controls" aria-label="Touch Controls">
+          <!-- Left Virtual Analog Joystick -->
+          <div id="touch-joystick-zone" class="touch-joystick-zone">
+            <div id="joy-base" class="joy-base">
+              <div class="joy-ring-label">SPRINT</div>
+              <div id="joy-knob" class="joy-knob"></div>
+            </div>
+          </div>
+
+          <!-- Right Ergonomic Anime Action Cluster -->
+          <div class="touch-actions">
+            <div class="touch-ability-bar">
+              <button id="tbtn-ki" class="tbtn tbtn-mini tbtn-ki" type="button">🔥<span>KI</span></button>
+              <button id="tbtn-crouch" class="tbtn tbtn-mini" type="button">🥷<span>SNEAK</span></button>
+              <button id="tbtn-smoke" class="tbtn tbtn-mini" type="button">💨<span>SMOKE</span></button>
+              <button id="tbtn-prop" class="tbtn tbtn-mini hidden" type="button">📦<span>PROP</span></button>
+              <button id="tbtn-cam" class="tbtn tbtn-mini" type="button">🎥<span>CAM</span></button>
+            </div>
+            <div class="touch-primary-pad">
+              <button id="tbtn-action" class="tbtn tbtn-med tbtn-action" type="button">📣<span>TAUNT</span></button>
+              <button id="tbtn-roll" class="tbtn tbtn-med tbtn-roll" type="button">⚡<span>ROLL</span></button>
+              <button id="tbtn-jump" class="tbtn tbtn-big tbtn-jump" type="button">⬆️<span>JUMP</span></button>
+            </div>
+          </div>
+        </div>
       </header>
 
       <!-- MAIN MENU OVERLAY -->
