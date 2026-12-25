@@ -53,10 +53,15 @@
         <div class="hud-top-right">
           <div id="role-chip" class="role-chip">HIDER</div>
           <div id="score-chip" class="score-chip">0 PTS</div>
+          <button id="btn-mic" class="icon-btn voice-btn" title="Mic Voice Chat (M)">🎙️</button>
+          <button id="btn-speaker" class="icon-btn voice-btn active-voice" title="Speaker Voice Chat">🔈</button>
           <button id="btn-touch-toggle" class="icon-btn" title="Toggle Touch Controls">📱</button>
-          <button id="btn-mute" class="icon-btn" title="Mute / Unmute Audio">🔊</button>
+          <button id="btn-mute" class="icon-btn" title="Mute / Unmute SFX">🔊</button>
           <button id="btn-menu" class="icon-btn" title="Menu Utama">☰</button>
         </div>
+
+        <!-- Live Voice Chat Speaking Indicator -->
+        <div id="voice-speaking-banner" class="voice-banner hidden" aria-live="polite"></div>
 
         <!-- Center Crosshair & Contextual Action Prompt -->
         <div id="crosshair" aria-hidden="true">
@@ -93,10 +98,10 @@
           <span><kbd>SPACE</kbd> Jump FX</span>
           <span><kbd>Q</kbd> Flash Roll</span>
           <span><kbd>F</kbd> Ki Aura</span>
-          <span><kbd>C</kbd> Crouch</span>
+          <span><kbd>E</kbd> Tag</span>
+          <span><kbd>M</kbd> Mic</span>
           <span><kbd>R</kbd> Smoke</span>
           <span><kbd>G</kbd> Prop</span>
-          <span><kbd>Z</kbd><kbd>X</kbd> Peek</span>
           <span><kbd>V</kbd> Cam</span>
         </div>
 
@@ -150,6 +155,11 @@
               <input id="input-room-code" class="live-input room-input" type="text" maxlength="12" value="PUBLIC1" placeholder="ROOM" aria-label="Kod Room" />
               <button id="btn-live-connect" class="live-btn" type="button">JOIN</button>
               <button id="btn-copy-room" class="live-btn secondary" type="button" title="Salin Link Room">🔗</button>
+            </div>
+            <div class="live-voice-bar">
+              <button id="btn-lobby-mic" class="voice-pill-btn" type="button">🎙️ Mic: OFF</button>
+              <button id="btn-lobby-speaker" class="voice-pill-btn active" type="button">🔈 Speaker: ON</button>
+              <span id="lobby-voice-hint" class="voice-hint">Sembang live dengan mic &amp; speaker</span>
             </div>
             <div class="live-status-row">
               <span id="live-status-text" class="live-status">⚪ Belum bersambung — tekan JOIN untuk masuk Live Server</span>

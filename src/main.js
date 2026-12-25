@@ -10,6 +10,7 @@ import { AudioManager } from './game/AudioManager.js';
 import { Minimap } from './game/Minimap.js';
 import { VFXManager } from './game/VFXManager.js';
 import { NetworkManager } from './game/NetworkManager.js';
+import { VoiceChatManager } from './game/VoiceChatManager.js';
 
 const HIDE_DURATION = 15;
 const SEEK_DURATION = 120;
@@ -208,8 +209,20 @@ class DustySeekersGame {
     this.showcaseChars = [];
     this.menuOrbitAngle = 0.35;
 
+    // Real-Time WebRTC Voice Chat (Mic + Speaker for all online players!)
+    this.voice = new VoiceChatManager({
+      onStatus: (msg) => {
+        if (this.ui && this.ui.lobbyVoiceHint) this.ui.lobbyVoiceHint.textContent = msg;
+        if (this.state !== 'MENU') this._addToast(msg);
+      },
+      onVoiceState: (st) => this._syncVoiceUI(st),
+      onSpeakingChange: (info) => this._onSpeakingChange(info),
+    });
+
     // Live Server WebRTC Manager
     this.net = new NetworkManager({
+      onPeerOpen: (peer, id) => this.voice.attachPeer(peer, id),
+      onPeerDestroy: () => this.voice.detachPeer(),
       onStatus: (st, text) => this._onNetStatus(st, text),
       onRoster: (players, isHost) => this._onNetRoster(players, isHost),
       onLobbySettings: (settings) => this._onNetLobbySettings(settings),
@@ -341,6 +354,12 @@ class DustySeekersGame {
       statCaught: document.getElementById('stat-caught'),
       statScore: document.getElementById('stat-score'),
       btnMute: document.getElementById('btn-mute'),
+      btnMic: document.getElementById('btn-mic'),
+      btnSpeaker: document.getElementById('btn-speaker'),
+      btnLobbyMic: document.getElementById('btn-lobby-mic'),
+      btnLobbySpeaker: document.getElementById('btn-lobby-speaker'),
+      lobbyVoiceHint: document.getElementById('lobby-voice-hint'),
+      voiceSpeakingBanner: document.getElementById('voice-speaking-banner'),
       btnTouchToggle: document.getElementById('btn-touch-toggle'),
       btnPlay: document.getElementById('btn-play'),
       livePanel: document.getElementById('live-server-panel'),
@@ -427,13 +446,69 @@ class DustySeekersGame {
       const chip = document.createElement('span');
       const isSeek = p.preferredRole === 'seeker';
       chip.className = `roster-chip${isSeek ? ' seeker' : ''}`;
+      chip.dataset.peerId = p.id;
       const devIcon = p.isTouchDevice ? '📱' : '💻';
       const crown = p.isHost ? '👑 ' : '';
       const roleTag = isSeek ? 'SEEKER' : 'HIDER';
       chip.textContent = `${crown}${devIcon} ${p.name} (${roleTag})`;
       this.ui.liveRoster.appendChild(chip);
     }
+    this.voice.syncPeers(players);
     this._syncPlayButtonLabel();
+  }
+
+  _syncVoiceUI({ micEnabled, speakerEnabled }) {
+    if (!this.ui) return;
+    if (this.ui.btnMic) {
+      this.ui.btnMic.textContent = micEnabled ? '🎙️' : '🔇';
+      this.ui.btnMic.classList.toggle('mic-on', micEnabled);
+      this.ui.btnMic.classList.toggle('muted-voice', !micEnabled);
+    }
+    if (this.ui.btnLobbyMic) {
+      this.ui.btnLobbyMic.textContent = micEnabled ? '🎙️ Mic: ON' : '🎙️ Mic: OFF';
+      this.ui.btnLobbyMic.classList.toggle('mic-on', micEnabled);
+    }
+    if (this.ui.btnSpeaker) {
+      this.ui.btnSpeaker.textContent = speakerEnabled ? '🔈' : '🔇';
+      this.ui.btnSpeaker.classList.toggle('active-voice', speakerEnabled);
+      this.ui.btnSpeaker.classList.toggle('muted-voice', !speakerEnabled);
+    }
+    if (this.ui.btnLobbySpeaker) {
+      this.ui.btnLobbySpeaker.textContent = speakerEnabled ? '🔈 Speaker: ON' : '🔇 Speaker: OFF';
+      this.ui.btnLobbySpeaker.classList.toggle('active', speakerEnabled);
+    }
+  }
+
+  _onSpeakingChange({ localSpeaking, speakingPeerIds }) {
+    if (!this.ui) return;
+    if (this.ui.btnMic) {
+      this.ui.btnMic.classList.toggle('speaking', localSpeaking);
+    }
+    const speakingSet = new Set(speakingPeerIds || []);
+    if (localSpeaking && this.net.myId) speakingSet.add(this.net.myId);
+
+    // Highlight speaking players in Lobby Roster
+    if (this.ui.liveRoster) {
+      this.ui.liveRoster.querySelectorAll('.roster-chip').forEach((chip) => {
+        chip.classList.toggle('speaking', speakingSet.has(chip.dataset.peerId));
+      });
+    }
+
+    // Show live "🗣️ [Nama] bercakap..." HUD banner during match
+    if (this.ui.voiceSpeakingBanner) {
+      const names = [];
+      if (localSpeaking) names.push(`${this.playerName} (Anda)`);
+      for (const pid of (speakingPeerIds || [])) {
+        const p = this.net.players.get(pid);
+        names.push(p ? p.name : 'Pemain');
+      }
+      if (names.length > 0 && this.state !== 'MENU') {
+        this.ui.voiceSpeakingBanner.textContent = `🗣️ ${names.join(', ')} sedang bercakap...`;
+        this.ui.voiceSpeakingBanner.classList.remove('hidden');
+      } else {
+        this.ui.voiceSpeakingBanner.classList.add('hidden');
+      }
+    }
   }
 
   _onNetLobbySettings(settings) {
@@ -620,6 +695,38 @@ class DustySeekersGame {
     this.ui.btnMute.addEventListener('click', () => {
       const muted = this.audio.toggleMute();
       this.ui.btnMute.textContent = muted ? '🔇' : '🔊';
+    });
+
+    // Mic & Speaker Voice Chat Controls (Lobby + In-Game HUD + M hotkey!)
+    const handleMicClick = (e) => {
+      if (e) e.stopPropagation();
+      this.audio.unlock();
+      this.voice.unlockPlayback();
+      this.voice.toggleMic();
+    };
+    const handleSpeakerClick = (e) => {
+      if (e) e.stopPropagation();
+      this.audio.unlock();
+      this.voice.toggleSpeaker();
+    };
+    this.ui.btnMic.addEventListener('click', handleMicClick);
+    this.ui.btnLobbyMic.addEventListener('click', handleMicClick);
+    this.ui.btnSpeaker.addEventListener('click', handleSpeakerClick);
+    this.ui.btnLobbySpeaker.addEventListener('click', handleSpeakerClick);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.repeat) return;
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      if (e.code === 'KeyM' || (e.key && e.key.toLowerCase() === 'm')) {
+        if (this.state === 'HIDING_PHASE' || this.state === 'SEEKING_PHASE') {
+          this.voice.toggleMic();
+        }
+      }
+    });
+
+    this._syncVoiceUI({
+      micEnabled: this.voice.micEnabled,
+      speakerEnabled: this.voice.speakerEnabled,
     });
 
     this.ui.btnTouchToggle.addEventListener('click', (e) => {

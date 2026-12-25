@@ -69,6 +69,7 @@ export class NetworkManager {
       this.myId = id;
       this.players.clear();
       this.players.set(id, { ...this.localProfile, id, isHost: true });
+      if (this.cb.onPeerOpen) this.cb.onPeerOpen(hostAttempt, id);
       this._emitStatus('connected', `🟢 Live Host • Room ${this.roomCode}`);
       this._emitRoster();
     });
@@ -107,6 +108,7 @@ export class NetworkManager {
       if (this.peer !== clientPeer) return;
       this.isHost = false;
       this.myId = id;
+      if (this.cb.onPeerOpen) this.cb.onPeerOpen(clientPeer, id);
       const conn = clientPeer.connect(hostPeerId, { reliable: true });
       this.hostConn = conn;
 
@@ -356,6 +358,7 @@ export class NetworkManager {
   }
 
   disconnect() {
+    if (this.cb.onPeerDestroy) this.cb.onPeerDestroy();
     this.connected = false;
     this.connecting = false;
     this.isHost = false;

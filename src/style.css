@@ -626,6 +626,94 @@ html, body, #app {
   color: #ffd6dc;
 }
 
+.roster-chip.speaking {
+  background: rgba(46, 204, 113, 0.35);
+  border-color: #38ff8c;
+  box-shadow: 0 0 10px rgba(56, 255, 140, 0.5);
+}
+
+/* Lobby Mic & Speaker Controls */
+.live-voice-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.voice-pill-btn {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 250, 240, 0.32);
+  background: rgba(255, 255, 255, 0.08);
+  color: #e4eef8;
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.voice-pill-btn.active {
+  background: rgba(0, 240, 255, 0.22);
+  border-color: #00f0ff;
+  color: #b7f8ff;
+}
+
+.voice-pill-btn.mic-on {
+  background: rgba(46, 204, 113, 0.28);
+  border-color: #38ff8c;
+  color: #d6ffe6;
+  box-shadow: 0 0 10px rgba(56, 255, 140, 0.35);
+}
+
+.voice-hint {
+  font-size: 0.65rem;
+  color: rgba(255, 250, 240, 0.65);
+  margin-left: auto;
+}
+
+/* In-Game HUD Mic / Speaker Buttons & Live Speaking Banner */
+.icon-btn.voice-btn.mic-on {
+  background: rgba(46, 204, 113, 0.32);
+  border-color: #38ff8c;
+  box-shadow: 0 0 12px rgba(56, 255, 140, 0.45);
+}
+
+.icon-btn.voice-btn.speaking {
+  background: rgba(56, 255, 140, 0.55);
+  border-color: #ffffff;
+  box-shadow: 0 0 18px rgba(56, 255, 140, 0.9);
+  transform: scale(1.08);
+}
+
+.icon-btn.voice-btn.active-voice {
+  background: rgba(0, 240, 255, 0.22);
+  border-color: #00f0ff;
+}
+
+.icon-btn.voice-btn.muted-voice {
+  opacity: 0.58;
+  border-color: rgba(255, 102, 128, 0.55);
+}
+
+.voice-banner {
+  position: absolute;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(14, 24, 34, 0.9);
+  border: 2px solid #38ff8c;
+  color: #d8ffe8;
+  font-size: 0.76rem;
+  font-weight: 800;
+  padding: 5px 14px;
+  border-radius: 999px;
+  box-shadow: 0 0 16px rgba(56, 255, 140, 0.38);
+  z-index: 14;
+  white-space: nowrap;
+}
+
 .map-selector {
   display: grid;
   grid-template-columns: 1fr 1fr;
